@@ -40,7 +40,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
           script: |
             cd /opt/myproject
             git fetch origin
@@ -61,7 +61,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
           script: |
             cd /opt/myproject/project
             chmod +x scripts/healthcheck.sh
