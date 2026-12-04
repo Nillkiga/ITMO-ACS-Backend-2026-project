@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate docker compose config
-        working-directory: labs/lab3
+        working-directory: project
         run: |
           docker compose --env-file .env.ci config --quiet
 
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build docker images
-        working-directory: labs/lab3
+        working-directory: project
         run: |
           docker compose --env-file .env.ci build --pull
 
@@ -45,7 +45,7 @@ jobs:
             cd /opt/myproject
             git fetch origin
             git reset --hard origin/main
-            cd labs/lab3
+            cd project
             docker compose up -d --remove-orphans
             sleep 10
 
@@ -63,6 +63,6 @@ jobs:
           port: ${{ secrets.SSH_PORT }}
           known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
           script: |
-            cd /opt/myproject/labs/lab3
+            cd /opt/myproject/project
             chmod +x scripts/healthcheck.sh
             ./scripts/healthcheck.sh
