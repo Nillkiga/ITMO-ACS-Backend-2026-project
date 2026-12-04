@@ -39,13 +39,53 @@ check_service() {
     return 1
 }
 
+exec_or_host() {
+    local container=$1
+    local path=$2
+    local host_url=$3
+
+    if docker compose ps --status running --services 2>/dev/null | grep -qx "$container"; then
+        docker compose exec -T "$container" node -e "
+            fetch('http://127.0.0.1${path}')
+                .then(r => process.exit(0))
+                .catch(() => process.exit(1))
+        " > /dev/null 2>&1
+    else
+        curl -s --max-time $TIMEOUT "$host_url" > /dev/null 2>&1
+    fi
+}
+
+check_container() {
+    local service_name=$1
+    local container=$2
+    local path=$3
+    local host_url=$4
+
+    echo -n "Checking $service_name ($container) ... "
+
+    for i in $(seq 1 $MAX_RETRIES); do
+        if exec_or_host "$container" "$path" "$host_url"; then
+            echo "✓ OK"
+            return 0
+        fi
+
+        if [ $i -lt $MAX_RETRIES ]; then
+            echo -n "retry $i/$MAX_RETRIES ... "
+            sleep $RETRY_DELAY
+        fi
+    done
+
+    echo "✗ FAILED after $MAX_RETRIES attempts"
+    return 1
+}
+
 FAILED=0
 
 check_service "Gateway" "$GATEWAY_URL" || FAILED=1
-check_service "Auth-User Service" "$AUTH_URL" || FAILED=1
-check_service "Restaurant Service" "$RESTAURANT_URL" || FAILED=1
-check_service "Reservation Service" "$RESERVATION_URL" || FAILED=1
-check_service "Review Service" "$REVIEW_URL" || FAILED=1
+check_container "Auth-User Service" "auth-user-service" "/health" "$AUTH_URL" || FAILED=1
+check_container "Restaurant Service" "restaurant-service" "/health" "$RESTAURANT_URL" || FAILED=1
+check_container "Reservation Service" "reservation-service" "/health" "$RESERVATION_URL" || FAILED=1
+check_container "Review Service" "review-service" "/health" "$REVIEW_URL" || FAILED=1
 
 echo ""
 
