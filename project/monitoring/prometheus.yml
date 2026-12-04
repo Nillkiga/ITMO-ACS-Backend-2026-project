@@ -22,10 +22,10 @@ scrape_configs:
     static_configs:
       - targets:
           - 'http://gateway:8000/health'
-          - 'http://auth-user-service:8001/health'
-          - 'http://restaurant-service:8002/health'
-          - 'http://reservation-service:8003/health'
-          - 'http://review-service:8004/health'
+          - 'http://auth-user-service:8001/'
+          - 'http://restaurant-service:8002/'
+          - 'http://reservation-service:8003/'
+          - 'http://review-service:8004/'
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
