@@ -82,10 +82,10 @@ check_container() {
 FAILED=0
 
 check_service "Gateway" "$GATEWAY_URL" || FAILED=1
-check_container "Auth-User Service" "auth-user-service" "/health" "$AUTH_URL" || FAILED=1
-check_container "Restaurant Service" "restaurant-service" "/health" "$RESTAURANT_URL" || FAILED=1
-check_container "Reservation Service" "reservation-service" "/health" "$RESERVATION_URL" || FAILED=1
-check_container "Review Service" "review-service" "/health" "$REVIEW_URL" || FAILED=1
+check_container "Auth-User Service" "auth-user-service" "/" "$AUTH_URL" || FAILED=1
+check_container "Restaurant Service" "restaurant-service" "/" "$RESTAURANT_URL" || FAILED=1
+check_container "Reservation Service" "reservation-service" "/" "$RESERVATION_URL" || FAILED=1
+check_container "Review Service" "review-service" "/" "$REVIEW_URL" || FAILED=1
 
 echo ""
 
