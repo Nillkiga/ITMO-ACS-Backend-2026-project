@@ -186,7 +186,7 @@ services:
       RESERVATION_SERVICE_URL: http://reservation-service:8003
       REVIEW_SERVICE_URL: http://review-service:8004
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Задай JWT_SECRET_KEY в .env}
-      JWT_SECRET: ${JWT_SECRET_KEY}   # gateway/server.js читает именно JWT_SECRET
+      JWT_SECRET: ${JWT_SECRET_KEY}
     depends_on:
       - auth-user-service
       - restaurant-service
