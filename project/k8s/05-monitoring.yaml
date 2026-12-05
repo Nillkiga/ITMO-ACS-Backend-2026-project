@@ -39,10 +39,6 @@ data:
         static_configs:
           - targets: ['node-exporter:9100']
 
-      - job_name: 'cadvisor'
-        static_configs:
-          - targets: ['cadvisor:8080']
-
       # Healthcheck сервисов через blackbox-exporter.
       - job_name: 'service-health'
         metrics_path: /probe
@@ -109,7 +105,7 @@ data:
           - targets: [localhost]
             labels:
               job: kubernetes-pods
-              __path__: /var/log/pods/restaurant_*/*/*.log
+              __path__: /var/log/pods/*/*/*.log
         pipeline_stages:
           # Путь вида:
           #   /var/log/pods/restaurant_<pod>_<uid>/<container>/0.log
@@ -206,6 +202,11 @@ spec:
         - name: config
           configMap:
             name: blackbox-config
+            items:
+              # ConfigMap хранит ключ blackbox.yml, а exporter ищет
+              # именно /etc/blackbox_exporter/config.yml — переименовываем.
+              - key: blackbox.yml
+                path: config.yml
 ---
 apiVersion: v1
 kind: Service
@@ -371,71 +372,6 @@ spec:
   ports:
     - port: 9100
       targetPort: 9100
-
-# ---------------------------------------------------------------------------
-# cAdvisor — DaemonSet (метрики контейнеров)
-# ---------------------------------------------------------------------------
----
-apiVersion: apps/v1
-kind: DaemonSet
-metadata:
-  name: cadvisor
-  namespace: restaurant
-  labels: { app: cadvisor }
-spec:
-  selector:
-    matchLabels: { app: cadvisor }
-  template:
-    metadata:
-      labels: { app: cadvisor }
-    spec:
-      containers:
-        - name: cadvisor
-          image: gcr.io/cadvisor/cadvisor:latest
-          imagePullPolicy: IfNotPresent
-          args:
-            - '--housekeeping_interval=15s'
-            - '--docker_only=true'
-          ports:
-            - containerPort: 8080
-          securityContext:
-            privileged: true
-          volumeMounts:
-            - name: rootfs
-              mountPath: /rootfs
-              readOnly: true
-            - name: var-run
-              mountPath: /var/run
-              readOnly: true
-            - name: sys
-              mountPath: /sys
-              readOnly: true
-            - name: docker
-              mountPath: /var/lib/docker
-              readOnly: true
-          resources:
-            requests: { cpu: 100m, memory: 256Mi }
-            limits: { cpu: 1000m, memory: 1Gi }
-      volumes:
-        - name: rootfs
-          hostPath: { path: / }
-        - name: var-run
-          hostPath: { path: /var/run }
-        - name: sys
-          hostPath: { path: /sys }
-        - name: docker
-          hostPath: { path: /var/lib/docker }
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: cadvisor
-  namespace: restaurant
-spec:
-  selector: { app: cadvisor }
-  ports:
-    - port: 8080
-      targetPort: 8080
 
 # ---------------------------------------------------------------------------
 # Grafana
