@@ -51,6 +51,7 @@ kubectl apply -f k8s/02-databases.yaml
 kubectl apply -f k8s/03-services.yaml
 kubectl apply -f k8s/04-gateway.yaml
 kubectl apply -f k8s/06-hpa.yaml
+kubectl apply -f k8s/07-backup.yaml
 ```
 
 Или всё сразу (порядок задан номерами файлов):
@@ -105,7 +106,34 @@ ssh -L 3000:127.0.0.1:3000 allah@82.179.250.71
 
 Логин `admin`, пароль — `GRAFANA_PASSWORD` из `.env`.
 
-## 7. Удаление
+## 7. Резервное копирование
+
+CronJob `postgres-backup` запускается каждый день в 23:00 UTC (= 02:00 МСК)
+и делает `pg_dump` четырёх БД в `/backup` (PVC `backup-data`).
+Дампы старше 7 дней удаляются автоматически.
+
+Проверить и запустить вручную:
+
+```bash
+kubectl -n restaurant get cronjob postgres-backup
+# запустить прямо сейчас, не дожидаясь расписания
+kubectl -n restaurant create job --from=cronjob/postgres-backup backup-manual
+kubectl -n restaurant logs -f job/backup-manual
+# посмотреть файлы
+kubectl -n restaurant exec deploy/postgres-backup -- ls -lh /backup
+```
+
+Восстановить из дампа:
+
+```bash
+kubectl -n restaurant run restore --rm -it --image=postgres:16-alpine \
+  --overrides='{"spec":{"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"backup-data"}}],"containers":[{"name":"restore","image":"postgres:16-alpine","stdin":true,"tty":true,"volumeMounts":[{"name":"b","mountPath":"/backup"}],"command":["sh"]}]}}' \
+  -- sh
+# внутри:
+#   zcat /backup/auth_user_db_YYYYMMDD_HHMMSS.sql.gz | PGPASSWORD=... psql -h auth-db -U auth_user -d auth_user_db
+```
+
+## 8. Удаление
 
 ```bash
 kubectl delete namespace restaurant
@@ -124,6 +152,7 @@ k3d cluster delete restaurant-booking
 | `04-gateway.yaml` | gateway (LoadBalancer) |
 | `05-monitoring.yaml` | Prometheus, Loki, Promtail, Grafana, exporters |
 | `06-hpa.yaml` | автоскейлинг по CPU |
+| `07-backup.yaml` | CronJob: ежедневный pg_dump 4 БД + PVC, хранение 7 дней |
 
 ## Ограничения (для отчёта)
 
