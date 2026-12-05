@@ -24,11 +24,9 @@ k3d image import \
   -c restaurant-booking
 ```
 
-## 2. Вставить настоящие секреты
+## 2. Создать Secret с настоящими паролями
 
-Открой `k8s/01-secrets.yaml` и замени все `CHANGE_ME_*` значениями из `project/.env`.
-
-Быстрый способ — сгенерировать Secret прямо из `.env`, не редактируя файл:
+Секреты **не хранятся в репозитории**. Secret создаётся один раз прямо из `project/.env`:
 
 ```bash
 cd /opt/myproject/project
@@ -39,8 +37,11 @@ kubectl -n restaurant create secret generic app-secrets \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-> После этого `k8s/01-secrets.yaml` применять **не нужно** — Secret уже создан.
-> Если применяешь файл, сначала замени значения, иначе сервисы не стартуют.
+Проверить, что ключи на месте:
+
+```bash
+kubectl -n restaurant get secret app-secrets -o jsonpath='{.data}' | tr ',' '\n'
+```
 
 ## 3. Применить манифесты по порядку
 
@@ -146,7 +147,6 @@ k3d cluster delete restaurant-booking
 | Файл | Содержимое |
 |---|---|
 | `00-namespace.yaml` | namespace `restaurant` |
-| `01-secrets.yaml` | Secret с паролями (шаблон) |
 | `02-databases.yaml` | 4 PostgreSQL + RabbitMQ + PVC |
 | `03-services.yaml` | 4 микросервиса + Services |
 | `04-gateway.yaml` | gateway (LoadBalancer) |
