@@ -380,16 +380,23 @@ spec:
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
+          # rabbitmq-diagnostics ping на медленном диске (HDD) может
+          # выполняться дольше 1 секунды. Ставим таймаут 10s и большие
+          # задержки, иначе k8s будет перезапускать RabbitMQ по кругу.
           readinessProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 10
+            initialDelaySeconds: 20
             periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
           livenessProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]
-            initialDelaySeconds: 30
-            periodSeconds: 20
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: 1000m, memory: 1Gi }

@@ -121,12 +121,14 @@ spec:
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
             # RabbitMQ внутри кластера — DNS-имя сервиса rabbitmq.
-            - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
+            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
+            - name: RABBITMQ_URL
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
           readinessProbe:
             httpGet:
               path: /health
@@ -201,12 +203,14 @@ spec:
               value: "http://restaurant-service:8002"
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
-            - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
+            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
+            - name: RABBITMQ_URL
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
           readinessProbe:
             httpGet:
               path: /health
@@ -278,12 +282,14 @@ spec:
               value: "http://restaurant-service:8002"
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
-            - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
+            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
+            - name: RABBITMQ_URL
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
           readinessProbe:
             httpGet:
               path: /health
