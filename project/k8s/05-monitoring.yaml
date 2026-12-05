@@ -473,7 +473,10 @@ spec:
             # Datasources создаются автоматически из ConfigMap ниже.
           volumeMounts:
             - name: provisioning
-              mountPath: /etc/grafana/provisioning
+              # Ключ ConfigMap — datasources.yml, монтируем в подкаталог
+              # datasources (иначе Grafana не найдёт провайдера).
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
           resources:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { cpu: 500m, memory: 512Mi }
@@ -495,6 +498,9 @@ spec:
 ---
 # ---------------------------------------------------------------------------
 # ConfigMap: Grafana provisioning (datasources)
+#  ВАЖНО: ключ ConfigMap не может содержать '/'.
+#  Поэтому ключ = datasources.yml, а монтируется он в подкаталог
+#  /etc/grafana/provisioning/datasources (см. mountPath выше).
 # ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
@@ -502,7 +508,7 @@ metadata:
   name: grafana-provisioning
   namespace: restaurant
 data:
-  datasources/datasources.yml: |
+  datasources.yml: |
     apiVersion: 1
     datasources:
       - name: Prometheus
