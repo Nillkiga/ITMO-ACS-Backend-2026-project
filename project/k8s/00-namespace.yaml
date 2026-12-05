@@ -1,0 +1,13 @@
+---
+# ============================================================================
+#  ЛР7 — 00-namespace.yaml
+#  Namespace — логическое пространство имён для всех объектов приложения.
+#  Все ресурсы создаются в нём: kubectl apply -f k8s/ -n restaurant
+#  (или без -n, если namespace прописан в самих манифестах).
+# ============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: restaurant
+  labels:
+    app.kubernetes.io/part-of: restaurant-booking
