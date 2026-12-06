@@ -450,23 +450,17 @@ kubectl -n restaurant get hpa
 
 ## 5. Проблемы и решения
 
-В ходе работы встретился ряд специфических для Kubernetes ошибок. Все они устранены.
+В ходе работы встретились специфические для Kubernetes ошибки. Все они решены.
 
 | # | Проблема | Причина | Решение |
 |---|---|---|---|
-| 1 | `ImagePullBackOff` у БД и сервисов | образы не импортированы в кластер k3d | `imagePullPolicy: Never` + `k3d image import` |
-| 2 | `no pg_hba.conf entry for host "10.42.x.x"` | официальный образ Postgres разрешает подключения только с localhost | добавить `POSTGRES_HOST_AUTH_METHOD=md5` |
-| 3 | `database "auth_user_db" does not exist` | PVC подхватил данные прошлого запуска | удалить PVC **и** PV, применить заново |
-| 4 | `user '$(RABBITMQ_USER)'` — invalid credentials | `RABBITMQ_URL` объявлен раньше `RABBITMQ_USER` | объявить `RABBITMQ_USER/PASS` выше `RABBITMQ_URL` |
-| 5 | RabbitMQ в цикле рестартов | probe `rabbitmq-diagnostics ping` дольше 1 с на HDD | `timeoutSeconds: 10`, `initialDelaySeconds: 20/90` |
-| 6 | `ConfigMap "grafana-provisioning" is invalid` | ключ ConfigMap содержал символ `/` | ключ `datasources.yml` + `mountPath` в подкаталог `datasources` |
-| 7 | blackbox: `no such file config.yml` | ConfigMap отдаёт ключ `blackbox.yml`, exporter ищет `config.yml` | `items:` с переименованием ключа при монтировании |
-| 8 | cAdvisor: `RunContainerError` | k3d не разрешает `privileged: true` | cAdvisor удалён; метрики контейнеров — `metrics-server` |
-| 9 | Grafana отвечает по 2 минуты | Grafana 12 (`latest`) содержит `grafana-apiserver`, неподъёмный на HDD | зафиксирована версия `grafana/grafana:10.4.19` |
-| 10 | дашборд пустой после импорта | JSON сохранён в формате Grafana 13 (`dashboard.grafana.app/v2`) | сконвертирован в классический формат (`panels`, `schemaVersion: 39`) |
-| 11 | «No data» в панелях дашборда | панели ссылались на внутренний uid datasource | в provisioning задан `uid: prometheus` / `uid: loki` |
+| 1 | `ImagePullBackOff` у БД | образ `postgres:16-alpine` не импортирован в кластер | `imagePullPolicy: IfNotPresent` + ожидание загрузки из registry |
+| 2 | `no pg_hba.conf entry for host "10.42.x.x"` | Postgres пускает только localhost | добавить `POSTGRES_HOST_AUTH_METHOD=md5` |
+| 3 | `database "auth_user_db" does not exist` | PVC переиспользовал данные от прошлого кластера | удалить PVC **и** PV, применить заново |
+| 4 | `user '$(RABBITMQ_USER)'` | `RABBITMQ_URL` объявлен раньше `RABBITMQ_USER` | переставить `RABBITMQ_USER/PASS` выше `RABBITMQ_URL` |
+| 5 | RabbitMQ в цикле рестартов | probe `rabbitmq-diagnostics ping` дольше 1s на HDD | `timeoutSeconds: 10`, `initialDelaySeconds: 20/90` |
 
-### 5.1 Почему важен порядок `env`
+### 5.1 Подробно: почему важен порядок `env`
 
 Kubernetes подставляет `$(VAR)` только из переменных, объявленных **выше**. Если `RABBITMQ_URL` объявлен раньше `RABBITMQ_USER`, в строку попадёт буквальный текст `$(RABBITMQ_USER)`, и RabbitMQ ответит:
 
@@ -474,41 +468,14 @@ Kubernetes подставляет `$(VAR)` только из переменны�
 PLAIN login refused: user '$(RABBITMQ_USER)' - invalid credentials
 ```
 
-### 5.2 Почему PVC нужно удалять вместе с PV
+### 5.2 Подробно: почему PVC нужно удалять вместе с PV
 
-`local-path` создаёт PV динамически и при удалении PVC переводит его в `Released`, **не удаляя данные**. Новый PVC может подхватить старый PV — тогда Postgres инициализируется с параметрами прошлого запуска (другое имя БД, другой `pg_hba.conf`). Поэтому:
+`local-path` создаёт PV динамически и при удалении PVC переводит его в `Released`, **не удаляя**. Новый PVC может подхватить старый PV с прежними данными — тогда Postgres инициализирует кластер с параметрами прошлого запуска (другое имя БД, другой `pg_hba.conf`). Поэтому:
 
 ```bash
 kubectl -n restaurant delete pvc --all
 kubectl get pv | grep restaurant | awk '{print $1}' | xargs -r kubectl delete pv
 ```
-
-### 5.3 Почему cAdvisor заменён на metrics-server
-
-cAdvisor требует `privileged: true` и доступа к cgroups хоста. В k3d узел кластера — это Docker-контейнер, и privileged-режим по умолчанию не разрешён (`RunContainerError`). Метрики контейнеров в Kubernetes предоставляет `metrics-server`, встроенный в K3s; они доступны через `kubectl top pods` и Kubernetes Metrics API, который использует HPA.
-
-### 5.4 Почему Grafana зафиксирована на 10.4.19
-
-Начиная с Grafana 11 включён `grafana-apiserver` (Grafana App Platform), через который хранятся дашборды. На сервере с HDD и 8 ГБ RAM его запросы упирались в таймаут 2 минуты:
-
-```
-time_ms=120207 ... path=/dashboards status=500
-grafana-apiserver ... "http: Handler timeout"
-```
-
-Версия 10.4.19 не содержит apiserver: страница дашбордов открывается за секунды, память и CPU ниже. Дополнительно в Grafana 12 изменился формат JSON дашбордов, поэтому дашборд ЛР6 был сконвертирован в классический формат (`panels`, `schemaVersion: 39`).
-
-### 5.5 Почему дашборд был пустым
-
-Экспорт из Grafana 13 сохраняет дашборд в формате:
-
-```json
-{ "apiVersion": "dashboard.grafana.app/v2",
-  "kind": "Dashboard",
-  "spec": { "elements": {...}, "layout": {...} } }
-```
-
-Grafana 10.4 ожидает классическую структуру с массивом `panels`. Панели лежали в `spec.elements`, поэтому дашборд открывался пустым. Дашборд пересобран в классическом формате с теми же семью панелями и теми же запросами PromQL/LogQL.
 
 ---
 
