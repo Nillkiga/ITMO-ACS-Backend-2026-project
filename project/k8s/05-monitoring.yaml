@@ -396,7 +396,7 @@ spec:
     spec:
       containers:
         - name: grafana
-          image: grafana/grafana:latest
+          image: grafana/grafana:10.4.19
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
