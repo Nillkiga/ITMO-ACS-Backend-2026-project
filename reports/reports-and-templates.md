@@ -206,7 +206,7 @@ chore: drop placeholder secrets manifest
 
 ## См. также
 
-- [Архитектура приложения и сервисы](архитектура-и-сервисы.md)
-- [Автоматизация настройки сервера](автоматизация-настройки-сервера.md)
-- [Мониторинг и логи](мониторинг-и-логи.md)
-- [Развёртывание в Kubernetes](kubernetes-развёртывание.md)
+- [Архитектура приложения и сервисы](architecture-and-services.md)
+- [Автоматизация настройки сервера](server-automation-settings.md)
+- [Мониторинг и логи](monitoring-and-logs.md)
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)

@@ -350,7 +350,7 @@ health() {
 
 ## См. также
 
-- [Настройка сервера через Ansible](автоматизация-настройки-сервера.md)
-- [Мониторинг и логи](мониторинг-и-логи.md)
-- [Развёртывание в Kubernetes](kubernetes-развёртывание.md)
-- [CI/CD и автодеплой](ci-cd-автодеплой.md)
+- [Настройка сервера через Ansible](server-automation-settings.md)
+- [Мониторинг и логи](monitoring-and-logs.md)
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)
+- [CI/CD и автодеплой](ci-cd-autodeploy.md)

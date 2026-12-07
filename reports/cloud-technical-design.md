@@ -5,7 +5,7 @@
 масштабирование, безопасность, стоимость.
 
 Это **дизайн**, а не реализация. Реализация — в
-[развёртывании в Kubernetes](kubernetes-развёртывание.md).
+[развёртывании в Kubernetes](kubernetes-deployment.md).
 
 ---
 
@@ -259,6 +259,6 @@ SPOF нужен multi-node кластер, что выходит за рамки
 
 ## См. также
 
-- [Архитектура приложения и сервисы](архитектура-и-сервисы.md)
-- [Развёртывание в Kubernetes](kubernetes-развёртывание.md)
-- [CI/CD и автодеплой](ci-cd-автодеплой.md)
+- [Архитектура приложения и сервисы](architecture-and-services.md)
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)
+- [CI/CD и автодеплой](ci-cd-autodeploy.md)

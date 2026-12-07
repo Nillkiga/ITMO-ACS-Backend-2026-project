@@ -266,12 +266,12 @@ cd /opt/myproject/project
 | ArgoCD / Flux | GitOps, синхронизация кластера с Git |
 
 В проекте есть ручной вариант — `ansible-playbook playbooks/deploy.yml`
-(см. [автоматизацию настройки сервера](автоматизация-настройки-сервера.md)).
+(см. [автоматизацию настройки сервера](server-automation-settings.md)).
 
 ---
 
 ## См. также
 
-- [Архитектура приложения и сервисы](архитектура-и-сервисы.md)
-- [Автоматизация настройки сервера](автоматизация-настройки-сервера.md)
-- [Развёртывание в Kubernetes](kubernetes-развёртывание.md)
+- [Архитектура приложения и сервисы](architecture-and-services.md)
+- [Автоматизация настройки сервера](server-automation-settings.md)
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)

@@ -485,6 +485,6 @@ kubectl -n restaurant logs ds/promtail --tail=30
 
 ## См. также
 
-- [Архитектура приложения и сервисы](архитектура-и-сервисы.md)
-- [Автоматизация настройки сервера](автоматизация-настройки-сервера.md)
-- [Развёртывание в Kubernetes](kubernetes-развёртывание.md)
+- [Архитектура приложения и сервисы](architecture-and-services.md)
+- [Автоматизация настройки сервера](server-automation-settings.md)
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)

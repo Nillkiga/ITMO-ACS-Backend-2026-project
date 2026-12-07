@@ -3,7 +3,7 @@
 Всё по микросервисному приложению **Restaurant Booking**: от архитектуры до
 развёртывания в Kubernetes.
 
-Начни с [архитектуры](архитектура-и-сервисы.md), если открываешь проект впервые.
+Начни с [архитектуры](reports/architecture-and-services.md), если открываешь проект впервые.
 
 ---
 
@@ -13,28 +13,28 @@
 
 | Документ | О чём |
 |---|---|
-| [**Архитектура и сервисы**](архитектура-и-сервисы.md) | микросервисы, общение, Docker, Compose, конфигурация, секреты, nginx, healthcheck |
+| [**Архитектура и сервисы**](reports/architecture-and-services.md) | микросервисы, общение, Docker, Compose, конфигурация, секреты, nginx, healthcheck |
 
 ### Инфраструктура
 
 | Документ | О чём |
 |---|---|
-| [**Автоматизация настройки сервера**](автоматизация-настройки-сервера.md) | Ansible: инвентарь, роли, плейбуки, идемпотентность, ошибки |
-| [**Мониторинг и логи**](мониторинг-и-логи.md) | Prometheus, Grafana, Loki, Promtail, exporters, алерты, Sentry |
-| [**CI/CD и автодеплой**](ci-cd-автодеплой.md) | GitHub Actions, SSH-секреты, ключи, пайплайн |
+| [**Автоматизация настройки сервера**](reports/server-automation-settings.md) | Ansible: инвентарь, роли, плейбуки, идемпотентность, ошибки |
+| [**Мониторинг и логи**](reports/monitoring-and-logs.md) | Prometheus, Grafana, Loki, Promtail, exporters, алерты, Sentry |
+| [**CI/CD и автодеплой**](reports/ci-cd-autodeploy.md) | GitHub Actions, SSH-секреты, ключи, пайплайн |
 
 ### Облако и оркестрация
 
 | Документ | О чём |
 |---|---|
-| [**Технический дизайн облака**](технический-дизайн-облака.md) | архитектура в облаке, ресурсы, сеть, отказоустойчивость, RPO/RTO, стоимость |
-| [**Развёртывание в Kubernetes**](kubernetes-развёртывание.md) | k3d, манифесты, PVC, HPA, бэкапы, все команды и ошибки |
+| [**Технический дизайн облака**](reports/cloud-technical-design.md) | архитектура в облаке, ресурсы, сеть, отказоустойчивость, RPO/RTO, стоимость |
+| [**Развёртывание в Kubernetes**](reports/kubernetes-deployment.md) | k3d, манифесты, PVC, HPA, бэкапы, все команды и ошибки |
 
 ### Оформление
 
 | Документ | О чём |
 |---|---|
-| [**Отчёты и шаблоны**](отчёты-и-шаблоны.md) | правила сдачи, структура отчёта, чек-листы, титул |
+| [**Отчёты и шаблоны**](reports/reports-and-templates.md) | правила сдачи, структура отчёта, чек-листы, титул |
 
 ---
 
@@ -53,13 +53,13 @@
 
 | Хочу | Читать |
 |---|---|
-| Понять, как устроено приложение | [Архитектура](архитектура-и-сервисы.md) |
-| Настроить сервер с нуля | [Ansible](автоматизация-настройки-сервера.md) |
-| Поднять Grafana и смотреть метрики | [Мониторинг](мониторинг-и-логи.md) |
-| Настроить автодеплой | [CI/CD](ci-cd-автодеплой.md) |
-| Запустить в Kubernetes | [Kubernetes](kubernetes-развёртывание.md) |
-| Спроектировать облако | [Дизайн](технический-дизайн-облака.md) |
-| Сдать отчёт | [Отчёты](отчёты-и-шаблоны.md) |
+| Понять, как устроено приложение | [Архитектура](reports/architecture-and-services.md) |
+| Настроить сервер с нуля | [Ansible](reports/server-automation-settings.md) |
+| Поднять Grafana и смотреть метрики | [Мониторинг](reports/monitoring-and-logs.md) |
+| Настроить автодеплой | [CI/CD](reports/ci-cd-autodeploy.md) |
+| Запустить в Kubernetes | [Kubernetes](reports/kubernetes-deployment.md) |
+| Спроектировать облако | [Дизайн](reports/cloud-technical-design.md) |
+| Сдать отчёт | [Отчёты](reports/reports-and-templates.md) |
 
 ---
 
@@ -142,17 +142,17 @@ ITMO-ACS-Backend-2026-project/
 
 | Термин | Где читать |
 |---|---|
-| **Микросервисы, database per service** | [Архитектура §2](архитектура-и-сервисы.md#2-почему-микросервисы) |
-| **Docker Compose, healthcheck, тома** | [Архитектура §5](архитектура-и-сервисы.md#5-docker-и-docker-compose) |
-| **Секреты и `.env`** | [Архитектура §6](архитектура-и-сервисы.md#6-конфигурация-и-секреты) |
-| **Идемпотентность Ansible** | [Ansible §1](автоматизация-настройки-сервера.md#1-зачем-это-нужно) |
-| **Pull-модель Prometheus** | [Мониторинг §4](мониторинг-и-логи.md#4-теория-prometheus) |
-| **Blackbox-паттерн** | [Мониторинг §4.4](мониторинг-и-логи.md#44-blackbox-паттерн) |
-| **LogQL** | [Мониторинг §5](мониторинг-и-логи.md#5-теория-loki-и-logql) |
-| **Stateless vs stateful** | [Дизайн §3](технический-дизайн-облака.md#3-stateless-и-stateful) |
-| **RPO / RTO** | [Дизайн §6](технический-дизайн-облака.md#rpo-и-rto) |
-| **HPA** | [Дизайн §7](технический-дизайн-облака.md#7-масштабирование) |
-| **PVC и local-path** | [Kubernetes §13.1](kubernetes-развёртывание.md#131-почему-pvc-удалять-вместе-с-pv) |
+| **Микросервисы, database per service** | [Архитектура §2](reports/architecture-and-services.md#2-почему-микросервисы) |
+| **Docker Compose, healthcheck, тома** | [Архитектура §5](reports/architecture-and-services.md#5-docker-и-docker-compose) |
+| **Секреты и `.env`** | [Архитектура §6](reports/architecture-and-services.md#6-конфигурация-и-секреты) |
+| **Идемпотентность Ansible** | [Ansible §1](reports/server-automation-settings.md#1-зачем-это-нужно) |
+| **Pull-модель Prometheus** | [Мониторинг §4](reports/monitoring-and-logs.md#4-теория-prometheus) |
+| **Blackbox-паттерн** | [Мониторинг §4.4](reports/monitoring-and-logs.md#44-blackbox-паттерн) |
+| **LogQL** | [Мониторинг §5](reports/monitoring-and-logs.md#5-теория-loki-и-logql) |
+| **Stateless vs stateful** | [Дизайн §3](reports/cloud-technical-design.md#3-stateless-и-stateful) |
+| **RPO / RTO** | [Дизайн §6](reports/cloud-technical-design.md#rpo-и-rto) |
+| **HPA** | [Дизайн §7](reports/cloud-technical-design.md#7-масштабирование) |
+| **PVC и local-path** | [Kubernetes §13.1](reports/kubernetes-deployment.md#131-почему-pvc-удалять-вместе-с-pv) |
 
 ---
 
@@ -188,11 +188,11 @@ ITMO-ACS-Backend-2026-project/
 
 | Задание | Файл |
 |---|---|
-| Ansible | [`Отчет_ЛР5_Ansible.docx`](Отчет_ЛР5_Ansible.docx) |
-| Мониторинг | [`Отчет_ЛР6_Мониторинг.docx`](Отчет_ЛР6_Мониторинг.docx) |
-| Kubernetes | [`Отчет_ЛР7_Kubernetes.docx`](Отчет_ЛР7_Kubernetes.docx) |
+| Ansible | [`Отчет_ЛР5_Ansible.docx`](reports/Отчет_ЛР5_Ansible.docx) |
+| Мониторинг | [`Отчет_ЛР6_Мониторинг.docx`](reports/Отчет_ЛР6_Мониторинг.docx) |
+| Kubernetes | [`Отчет_ЛР7_Kubernetes.docx`](reports/Отчет_ЛР7_Kubernetes.docx) |
 
-Правила оформления — [Отчёты и шаблоны](отчёты-и-шаблоны.md).
+Правила оформления — [Отчёты и шаблоны](reports/reports-and-templates.md).
 
 ---
 
