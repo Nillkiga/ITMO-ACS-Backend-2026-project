@@ -1,22 +1,25 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
+﻿apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Kustomization РґР»СЏ РїСЂРёР»РѕР¶РµРЅРёСЏ (gateway + 4 РјРёРєСЂРѕСЃРµСЂРІРёСЃР°).
+# Базовый слой приложения (gateway + 4 микросервиса).
 #
-# Р›Р 7-РјР°РЅРёС„РµСЃС‚С‹ (03-services.yaml, 04-gateway.yaml) РѕСЃС‚Р°СЋС‚СЃСЏ РёСЃС…РѕРґРЅРёРєРѕРј.
-# Р—РґРµСЃСЊ С‚РѕР»СЊРєРѕ С‚Рѕ, С‡С‚Рѕ РЅСѓР¶РЅРѕ РґР»СЏ CI/CD (Р”Р—8):
-#   - РѕР±СЂР°Р·С‹ Р¶РёРІСѓС‚ РІ GHCR Рё С‚СЏРЅСѓС‚СЃСЏ РёР· registry, Р° РЅРµ РёР· Р»РѕРєР°Р»СЊРЅРѕРіРѕ docker;
-#   - imagePullPolicy РїРµСЂРµРєР»СЋС‡Р°РµС‚СЃСЏ СЃ Never РЅР° IfNotPresent;
-#   - imagePullSecret ghcr-pull СѓР¶Рµ РµСЃС‚СЊ РІ namespace (СЃРѕР·РґР°С‘С‚СЃСЏ РѕРґРёРЅ СЂР°Р·
-#     РІСЂСѓС‡РЅСѓСЋ, СЃРј. project/k8s/README_DEPLOY.md, СЂР°Р·РґРµР» 9).
+# Исходные ЛР7-манифесты — k8s/03-services.yaml и k8s/04-gateway.yaml. Здесь
+# лежат их копии с префиксом base-: так видно, что это входные данные
+# overlay-ов, а не отдельная версия приложения.
 #
-# Р’РђР–РќРћ: patch-Рё Р·Р°РґР°РЅС‹ РѕС‚РґРµР»СЊРЅРѕ РґР»СЏ РєР°Р¶РґРѕРіРѕ Deployment. РЎС‚СЂР°С‚РµРіРёС‡РµСЃРєРёР№ merge
-# РІ kustomize РЅРµ СЃРєР»РµРёРІР°РµС‚ СЃРїРёСЃРєРё РїРѕ name (РєР°Рє `kubectl patch`), РїРѕСЌС‚РѕРјСѓ
-# РѕРґРёРЅ РѕР±С‰РёР№ patch РЅР° РІСЃРµ Deployment РїРѕРґРјРµРЅСЏР» Р±С‹ СЃРїРёСЃРѕРє containers С†РµР»РёРєРѕРј.
+# Здесь только то, что нужно для CI/CD (ДЗ8):
+#   - образы живут в GHCR и тянутся из registry, а не из локального docker;
+#   - imagePullPolicy переключается с Never на IfNotPresent;
+#   - imagePullSecret ghcr-pull уже есть в namespace (создаётся один раз
+#     вручную, см. project/k8s/README_DEPLOY.md, раздел 9).
+#
+# ВАЖНО: patch-и заданы отдельно для каждого Deployment. Стратегический merge
+# в kustomize не склеивает списки по name (как `kubectl patch`), поэтому
+# один общий patch на все Deployment подменял бы список containers целиком.
 
 resources:
-  - 03-services.yaml
-  - 04-gateway.yaml
+  - base-services.yaml
+  - base-gateway.yaml
 
 images:
   - name: restaurant-booking-gateway
@@ -106,4 +109,3 @@ patches:
             containers:
               - name: review-service
                 imagePullPolicy: IfNotPresent
-

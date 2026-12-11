@@ -153,7 +153,9 @@ k3d cluster delete restaurant-booking
 | `05-monitoring.yaml` | Prometheus, Loki, Promtail, Grafana, exporters |
 | `06-hpa.yaml` | автоскейлинг по CPU |
 | `07-backup.yaml` | CronJob: ежедневный pg_dump 4 БД + PVC, хранение 7 дней |
-| `app/` | kustomize-база: копии `03`/`04` + образы из GHCR, `IfNotPresent`, `imagePullSecret` |
+| `03-app/` | kustomize-база: копии `03`/`04` (`base-*`) + образы из GHCR, `IfNotPresent`, `imagePullSecret` |
+| `overlays/prod/` | overlay для CI: подставляет тег `sha-<commit>` |
+| `overlays/local/` | overlay для ручного режима: локальные образы, `Never` |
 ## ДЗ8: деплой из CI (кратко)
 
 Полный гайд — [reports/ci-cd-cloud.md](../../reports/ci-cd-cloud.md).

@@ -113,16 +113,16 @@
 ```
 k8s/
 ├── 00-namespace.yaml … 07-backup.yaml     # ЛР7, `kubectl apply -f k8s/`
-├── app/                                   # kustomize-база приложения
+├── 03-app/                                # kustomize-база приложения
 │   ├── kustomization.yaml                 # образы GHCR, IfNotPresent, ghcr-pull
-│   ├── 03-services.yaml                   # копия ЛР7-манифеста
-│   └── 04-gateway.yaml                    # копия ЛР7-манифеста
+│   ├── base-services.yaml                 # копия ЛР7 03-services.yaml
+│   └── base-gateway.yaml                  # копия ЛР7 04-gateway.yaml
 └── overlays/
     ├── prod/  kustomization.yaml          # деплой из CI (тег sha-<commit>)
     └── local/ kustomization.yaml          # ручной режим k3d (imagePullPolicy: Never)
 ```
 
-База (`app/`) решает три вещи:
+База (`03-app/`) решает три вещи:
 
 1. **имена образов** — через секцию `images:` заменяются на GHCR;
 2. **политика загрузки** — `imagePullPolicy: Never` в ЛР7 был нужен из-за
@@ -140,7 +140,7 @@ kustomize edit set image ghcr.io/nillkiga/restaurant-booking/gateway=…:sha-abc
 > списки по name (в отличие от `kubectl patch`). Один общий patch на
 > `target: {kind: Deployment}` подменил бы `containers` целиком и сломал
 > `gateway` (в него попал бы контейнер `auth-user-service`). Поэтому в
-> `app/kustomization.yaml` патчи заданы отдельно для каждого Deployment.
+> `03-app/kustomization.yaml` патчи заданы отдельно для каждого Deployment.
 > Проверка: `kubectl kustomize k8s/overlays/prod | grep -c "kind: Deployment"`
 > → `5`, и у каждого Deployment ровно один контейнер со своим именем.
 
@@ -210,22 +210,28 @@ jobs:
 Деплой (основная часть скрипта):
 
 ```bash
+DEPLOYS="gateway auth-user-service restaurant-service reservation-service review-service"
+TAG="sha-$COMMIT_SHA"
+
 cd /opt/myproject
 git fetch origin
 git reset --hard origin/main
 
 cd /opt/myproject/project/k8s/overlays/prod
 for svc in $DEPLOYS; do
-  kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
+  kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:$TAG"
 done
 
 # k3d не видит образы docker-демона хоста: их нужно импортировать в узлы,
-# иначе поды уходят в ImagePullBackOff.
+# иначе поды уходят в ImagePullBackOff. Сам импорт образы НЕ скачивает —
+# он берёт их из локального docker, поэтому сначала docker pull.
 cd /opt/myproject/project
-k3d image import \
-  ghcr.io/nillkiga/restaurant-booking/gateway:sha-$COMMIT_SHA \
-  ghcr.io/nillkiga/restaurant-booking/auth-user-service:sha-$COMMIT_SHA \
-  … -c restaurant-booking
+for svc in $DEPLOYS; do
+  docker image inspect "$IMAGE_PREFIX/$svc:$TAG" >/dev/null 2>&1 \
+    || docker pull "$IMAGE_PREFIX/$svc:$TAG"
+done
+k3d image import $(for svc in $DEPLOYS; do echo "$IMAGE_PREFIX/$svc:$TAG"; done) \
+  -c restaurant-booking
 
 kubectl apply -k k8s/overlays/prod
 
@@ -243,14 +249,14 @@ if [ "$ROLLOUT_OK" -ne 1 ]; then
 fi
 ```
 
-> **Важно про k3d.** `k3d image import` качает образ из registry на хост
-> (через `docker pull`) и заливает его в узлы кластера. Без этого шага
-> кластер честно пытается тянуть образ сам, но `kubelet` внутри узла k3d
-> **не видит `imagePullSecret` хоста** и получает `ImagePullBackOff`
-> (`failed to pull and unpack image … 401 Unauthorized`). Поэтому в пайплайне
-> после `kustomize edit set image` стоит `k3d image import` с ретраями.
-> Для настоящего managed-кластера этот шаг не нужен — там работает
-> `imagePullSecret`, и манифесты уже его содержат.
+> **Важно про k3d.** `k3d image import` **не скачивает образы** — он берёт их
+> из локального Docker-демона (`couldn't be found in the container runtime`,
+> если образа нет). Поэтому перед импортом нужен `docker pull`. На сервере
+> Docker должен быть залогинен в GHCR (`docker login ghcr.io -u <логин>`)
+> или пакеты должны быть публичными. `imagePullSecret` в манифестах k3d
+> **не использует**: `kubelet` внутри узла-контейнера не читает
+> `~/.docker/config.json` хоста. Для managed Kubernetes импорт не нужен —
+> там `ghcr-pull` работает как обычно.
 
 Проверка тега в `verify` — защита от «зелёного» пайплайна, который на самом
 деле ничего не обновил:
@@ -407,6 +413,7 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 |---|---|---|
 | `tsc упал в: gateway` | `project/gateway` — обычный JS (`server.js`), `tsconfig.json` нет | из `ci` убрали `tsc` для gateway, добавили `node --check gateway/server.js` |
 | `k3d: command not found` в джобе `deploy` | `appleboy/ssh-action` запускает non-interactive shell и **не читает `~/.bashrc`**; `k3d` ставится в `~/.local/bin` (по инструкции ЛР7) | `export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"` в начале SSH-скрипта (+ явная проверка `command -v k3d`) |
+| `couldn't be found in the container runtime` / `no valid images specified` | `k3d image import` **не тянет образы сам** — он ищет их в локальном docker; `docker pull` не делался | перед импортом `docker pull` для отсутствующих образов (и в CI, и в `k8s-deploy.sh`) |
 | `Missing kustomization file 'kustomization.yaml'` | `kustomize edit set image` ищет `kustomization.yaml` в текущем каталоге | скрипт делает `cd k8s/overlays/prod` перед `edit` |
 | `ImagePullBackOff` у новых подов | k3d-узел не видит `imagePullSecret` хоста | `k3d image import` всех 5 образов перед `kubectl apply -k` |
 | `Permission denied` при `./scripts/k8s-deploy.sh` | в Git не было бита `+x` | `git update-index --chmod=+x project/scripts/k8s-deploy.sh` (уже сделано) |

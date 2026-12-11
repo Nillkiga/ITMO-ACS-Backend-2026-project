@@ -17,7 +17,10 @@ name: Deploy
 on:
   push:
     branches: [main]
-    paths-ignore: ['**/*.md', '**/*.pdf', '**/*.docx']
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.pdf'
+      - '**/*.docx'
   workflow_dispatch:
 
 env:
@@ -157,12 +160,19 @@ jobs:
             # SSH-сессия appleboy/ssh-action не читает ~/.bashrc, поэтому
             # ~/.local/bin (куда ставится k3d) в PATH может не быть.
             export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
-            if ! command -v k3d >/dev/null 2>&1; then
-              echo "::error::k3d не найден в PATH ($PATH)"; exit 1
-            fi
+            for bin in k3d docker kubectl kustomize; do
+              command -v "$bin" >/dev/null 2>&1 || {
+                echo "::error::$bin не найден в PATH ($PATH)"; exit 1; }
+            done
+            TAG="sha-$COMMIT_SHA"
             IMAGES=""
             for svc in $DEPLOYS; do
-              IMAGES="$IMAGES $IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
+              IMAGES="$IMAGES $IMAGE_PREFIX/$svc:$TAG"
+              # k3d image import НЕ тянет образы: он берёт их из локального
+              # docker, поэтому сначала docker pull.
+              if ! docker image inspect "$IMAGE_PREFIX/$svc:$TAG" >/dev/null 2>&1; then
+                docker pull "$IMAGE_PREFIX/$svc:$TAG"
+              fi
             done
             for i in 1 2 3; do
               # shellcheck disable=SC2086

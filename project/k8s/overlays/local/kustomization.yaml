@@ -1,19 +1,19 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
+﻿apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Overlay РґР»СЏ Р»РѕРєР°Р»СЊРЅРѕРіРѕ РєР»Р°СЃС‚РµСЂР° k3d Р±РµР· CI (Р›Р 7, СЂСѓС‡РЅРѕР№ СЂРµР¶РёРј).
+# Overlay для локального кластера k3d без CI (ЛР7, ручной режим).
 #
-# РћР±СЂР°Р·С‹ СЃРѕР±РёСЂР°СЋС‚СЃСЏ РЅР° СЃРµСЂРІРµСЂРµ Рё РёРјРїРѕСЂС‚РёСЂСѓСЋС‚СЃСЏ С‡РµСЂРµР· `k3d image import`,
-# РїРѕСЌС‚РѕРјСѓ:
-#   - РёРјРµРЅР° РѕР±СЂР°Р·РѕРІ РѕСЃС‚Р°СЋС‚СЃСЏ Р»РѕРєР°Р»СЊРЅС‹РјРё (Р±РµР· ghcr.io);
-#   - imagePullPolicy РїСЂРёРЅСѓРґРёС‚РµР»СЊРЅРѕ РІРѕР·РІСЂР°С‰Р°РµС‚СЃСЏ Рє Never.
+# Образы собираются на сервере и импортируются через `k3d image import`,
+# поэтому:
+#   - имена образов остаются локальными (без ghcr.io);
+#   - imagePullPolicy принудительно возвращается к Never.
 #
-# Р—Р°РїСѓСЃРє:
+# Запуск:
 #   kubectl kustomize k8s/overlays/local
 #   kubectl apply -k k8s/overlays/local
 
 resources:
-  - ../../app
+  - ../../03-app
 
 images:
   - name: ghcr.io/nillkiga/restaurant-booking/gateway
@@ -93,5 +93,3 @@ patches:
             containers:
               - name: review-service
                 imagePullPolicy: Never
-
-
