@@ -32,6 +32,10 @@ fi
 echo "== image prefix: $IMAGE_PREFIX"
 echo "== tag:          $TAG"
 
+# SSH-сессии и CI не читают ~/.bashrc: ~/.local/bin (куда ставится k3d)
+# может отсутствовать в PATH.
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+
 if ! command -v kustomize >/dev/null 2>&1; then
     echo "kustomize не найден. Поставь: https://kubectl.docs.kubernetes.io/installation/kustomize/" >&2
     exit 1

@@ -154,6 +154,12 @@ jobs:
 
             echo "== 3. Импортируем образы в узлы k3d =="
             cd /opt/myproject/project
+            # SSH-сессия appleboy/ssh-action не читает ~/.bashrc, поэтому
+            # ~/.local/bin (куда ставится k3d) в PATH может не быть.
+            export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+            if ! command -v k3d >/dev/null 2>&1; then
+              echo "::error::k3d не найден в PATH ($PATH)"; exit 1
+            fi
             IMAGES=""
             for svc in $DEPLOYS; do
               IMAGES="$IMAGES $IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
@@ -214,6 +220,8 @@ jobs:
           envs: IMAGE_PREFIX,NAMESPACE,COMMIT_SHA
           script: |
             set -euo pipefail
+            export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+
             expected="$IMAGE_PREFIX/gateway:sha-$COMMIT_SHA"
 
             echo "== 1. Gateway отвечает =="

@@ -406,10 +406,32 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 | Симптом | Причина | Решение |
 |---|---|---|
 | `tsc упал в: gateway` | `project/gateway` — обычный JS (`server.js`), `tsconfig.json` нет | из `ci` убрали `tsc` для gateway, добавили `node --check gateway/server.js` |
+| `k3d: command not found` в джобе `deploy` | `appleboy/ssh-action` запускает non-interactive shell и **не читает `~/.bashrc`**; `k3d` ставится в `~/.local/bin` (по инструкции ЛР7) | `export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"` в начале SSH-скрипта (+ явная проверка `command -v k3d`) |
 | `Missing kustomization file 'kustomization.yaml'` | `kustomize edit set image` ищет `kustomization.yaml` в текущем каталоге | скрипт делает `cd k8s/overlays/prod` перед `edit` |
 | `ImagePullBackOff` у новых подов | k3d-узел не видит `imagePullSecret` хоста | `k3d image import` всех 5 образов перед `kubectl apply -k` |
 | `Permission denied` при `./scripts/k8s-deploy.sh` | в Git не было бита `+x` | `git update-index --chmod=+x project/scripts/k8s-deploy.sh` (уже сделано) |
 | `rollout failed, откатываем:` и старые поды остались | откат сработал только для уже обновлённых Deployment, но новые ревизии были Broken | после отката `rollout undo` возвращает `Running`-ревизию; проверить `kubectl rollout history` |
+
+### Почему `k3d` не виден по SSH
+
+`appleboy/ssh-action` выполняет скрипт через `sh -c` без `-l`, поэтому
+`~/.bashrc` и `~/.profile` не подхватываются. `k3d` из ЛР7 установлен в
+`~/.local/bin` — он в `PATH` только у интерактивного shell. Варианты:
+
+1. **в скрипте** — `export PATH="$HOME/.local/bin:$PATH"` (сделано);
+2. **на сервере** — перенести в системный путь:
+   ```bash
+   sudo install -m 755 ~/.local/bin/k3d /usr/local/bin/k3d
+   ```
+3. **в secrets** — добавить `K3D_BIN` с абсолютным путём.
+
+Вариант 1 работает без прав root, поэтому выбран по умолчанию. Проверить:
+
+```bash
+ssh allah@82.179.250.71 'command -v k3d || echo "нет k3d в PATH"'
+# если пусто — k3d лежит в ~/.local/bin
+ssh allah@82.179.250.71 'ls -l ~/.local/bin/k3d'
+```
 
 ---
 
