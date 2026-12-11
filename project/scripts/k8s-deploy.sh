@@ -37,6 +37,24 @@ if ! command -v kustomize >/dev/null 2>&1; then
     exit 1
 fi
 
+# --- предварительные проверки: без них rollout будет ждать вечно -------------
+
+if ! kubectl -n "$NAMESPACE" get secret ghcr-pull >/dev/null 2>&1; then
+    echo "В namespace $NAMESPACE нет Secret ghcr-pull — кластер не сможет тянуть образы." >&2
+    echo "Создать:" >&2
+    echo "  kubectl -n $NAMESPACE create secret docker-registry ghcr-pull \\" >&2
+    echo "    --docker-server=ghcr.io --docker-username=<логин> --docker-password=<PAT read:packages>" >&2
+    exit 1
+fi
+
+if ! docker image inspect "$IMAGE_PREFIX/gateway:$TAG" >/dev/null 2>&1; then
+    echo "Локально нет образа $IMAGE_PREFIX/gateway:$TAG." >&2
+    echo "Скачиваем все 5 образов из registry..." >&2
+    for svc in $SERVICES; do
+        docker pull "$IMAGE_PREFIX/$svc:$TAG"
+    done
+fi
+
 echo "== 1. set image"
 cd "$OVERLAY"
 for svc in $SERVICES; do
@@ -44,10 +62,23 @@ for svc in $SERVICES; do
 done
 cd - >/dev/null
 
-echo "== 2. apply"
+# k3d не видит образы docker-демона хоста: их нужно импортировать в узлы
+# кластера, иначе поды уходят в ImagePullBackOff.
+CLUSTER="${K3D_CLUSTER:-restaurant-booking}"
+if command -v k3d >/dev/null 2>&1; then
+    echo "== 2. import в кластер k3d ($CLUSTER)"
+    images=""
+    for svc in $SERVICES; do
+        images="$images $IMAGE_PREFIX/$svc:$TAG"
+    done
+    # shellcheck disable=SC2086
+    k3d image import $images -c "$CLUSTER"
+fi
+
+echo "== 3. apply"
 kubectl apply -k "$OVERLAY"
 
-echo "== 3. rollout"
+echo "== 4. rollout"
 ROLLED=""
 ROLLOUT_OK=1
 for svc in $SERVICES; do
@@ -68,6 +99,6 @@ if [ "$ROLLOUT_OK" -ne 1 ]; then
     exit 1
 fi
 
-echo "== 4. итог"
+echo "== 5. итог"
 kubectl -n "$NAMESPACE" get deploy -o wide
 kubectl -n "$NAMESPACE" get pods

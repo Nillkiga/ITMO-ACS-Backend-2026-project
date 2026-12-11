@@ -15,7 +15,7 @@
 
 | Требование ДЗ8 | Как выполнено |
 |---|---|
-| CI: сборка и проверка | джоба `ci`: `docker compose config`, `tsc --noEmit` в 5 сервисах, `kustomize`-валидация |
+| CI: сборка и проверка | джоба `ci`: `docker compose config`, `tsc --noEmit` в 4 TS-сервисах, `node --check` для gateway, `kustomize`-валидация |
 | Артефакт в registry | джоба `release`: 5 образов в GHCR с тегом `sha-<commit>` (immutable) |
 | CD: доставка в кластер | джоба `deploy`: `kustomize edit set image` → `kubectl apply -k` → `rollout status` |
 | Проверки после деплоя | джоба `verify`: `/health` снаружи + проверка тега в кластере + health сервисов изнутри |
@@ -38,7 +38,8 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ ci  (ubuntu-24.04)                                          │
 │   • docker compose --env-file .env.ci config                │
-│   • npm ci + tsc --noEmit × 5 сервисов                      │
+│   • npm ci + tsc --noEmit × 4 TS-сервиса                    │
+│   • node --check gateway/server.js                          │
 │   • kubectl kustomize k8s/overlays/prod                     │
 └───────────────────────────────┬─────────────────────────────┘
                                 │ needs
@@ -56,6 +57,7 @@
 │ deploy  (SSH на сервер)                                     │
 │   git fetch + git reset --hard origin/main                  │
 │   kustomize edit set image …=…:sha-<commit>                 │
+│   k3d image import (k3d не видит образы docker-демона)      │
 │   kubectl apply -k k8s/overlays/prod                       │
 │   kubectl rollout status deploy/<svc> (180 s)              │
 │   ── при провале: kubectl rollout undo ──                   │
@@ -166,7 +168,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      # … compose config, tsc × 5, kustomize build …
+      # … compose config, tsc × 4, node --check, kustomize build …
 
   release:
     name: Release images (GHCR)
@@ -217,7 +219,14 @@ for svc in $DEPLOYS; do
   kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
 done
 
+# k3d не видит образы docker-демона хоста: их нужно импортировать в узлы,
+# иначе поды уходят в ImagePullBackOff.
 cd /opt/myproject/project
+k3d image import \
+  ghcr.io/nillkiga/restaurant-booking/gateway:sha-$COMMIT_SHA \
+  ghcr.io/nillkiga/restaurant-booking/auth-user-service:sha-$COMMIT_SHA \
+  … -c restaurant-booking
+
 kubectl apply -k k8s/overlays/prod
 
 for d in $DEPLOYS; do
@@ -233,6 +242,15 @@ if [ "$ROLLOUT_OK" -ne 1 ]; then
   exit 1
 fi
 ```
+
+> **Важно про k3d.** `k3d image import` качает образ из registry на хост
+> (через `docker pull`) и заливает его в узлы кластера. Без этого шага
+> кластер честно пытается тянуть образ сам, но `kubelet` внутри узла k3d
+> **не видит `imagePullSecret` хоста** и получает `ImagePullBackOff`
+> (`failed to pull and unpack image … 401 Unauthorized`). Поэтому в пайплайне
+> после `kustomize edit set image` стоит `k3d image import` с ретраями.
+> Для настоящего managed-кластера этот шаг не нужен — там работает
+> `imagePullSecret`, и манифесты уже его содержат.
 
 Проверка тега в `verify` — защита от «зелёного» пайплайна, который на самом
 деле ничего не обновил:
@@ -280,8 +298,8 @@ Settings → Secrets and variables → Actions. Значения в отчёт *
 
 ```bash
 # kustomize нужен в PATH (в CI он уже есть вместе с kubectl)
-curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
-sudo mv kustomize /usr/local/bin/
+sudo apt install -y kustomize      # Ubuntu 26.04: 5.8.x
+kustomize version
 
 # pull-secret для GHCR: PAT (classic) со scope read:packages
 kubectl -n restaurant create secret docker-registry ghcr-pull \
@@ -300,10 +318,24 @@ docker login ghcr.io -u <github-логин>      # вставить PAT
 docker pull ghcr.io/nillkiga/restaurant-booking/gateway:latest
 ```
 
+> **Про `k3d image import` и pull-secret.** В k3d `imagePullSecret` из
+> манифестов **не спасает**: `kubelet` живёт внутри узла-контейнера и не
+> знает про `~/.docker/config.json` хоста. Поэтому в пайплайне есть
+> `k3d image import`: он берёт образ из registry на хосте (под твоим
+> `docker login`) и заливает его в узлы. `ghcr-pull` в манифестах нужен для
+> настоящего managed-кластера, где pull-secret читается нормально.
+>
+> `k3d image import` работает и без `docker login`, если пакеты GHCR
+> публичные (Package settings → Change visibility → Public).
+
 > На хосте сервера Docker должен видеть тот же kubeconfig, что и у `kubectl`
 > (по умолчанию `~/.kube/config`). Если k3d создан от `root`-а — выполнять
 > `kubectl`-команды из-под того же пользователя, под которым запускается
 > `appleboy/ssh-action` (`allah`).
+
+> Файл `scripts/k8s-deploy.sh` теперь хранится в Git с битом `+x`
+> (`git update-index --chmod=+x`), так что `chmod` больше не нужен. Если
+> `Permission denied` всё-таки появился — значит, клон старый: `chmod +x`.
 
 ### 7.3 Первый ручной прогон
 
@@ -369,7 +401,19 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 
 ---
 
-## 10. Ограничения
+## 10. Ошибки, с которыми столкнулись
+
+| Симптом | Причина | Решение |
+|---|---|---|
+| `tsc упал в: gateway` | `project/gateway` — обычный JS (`server.js`), `tsconfig.json` нет | из `ci` убрали `tsc` для gateway, добавили `node --check gateway/server.js` |
+| `Missing kustomization file 'kustomization.yaml'` | `kustomize edit set image` ищет `kustomization.yaml` в текущем каталоге | скрипт делает `cd k8s/overlays/prod` перед `edit` |
+| `ImagePullBackOff` у новых подов | k3d-узел не видит `imagePullSecret` хоста | `k3d image import` всех 5 образов перед `kubectl apply -k` |
+| `Permission denied` при `./scripts/k8s-deploy.sh` | в Git не было бита `+x` | `git update-index --chmod=+x project/scripts/k8s-deploy.sh` (уже сделано) |
+| `rollout failed, откатываем:` и старые поды остались | откат сработал только для уже обновлённых Deployment, но новые ревизии были Broken | после отката `rollout undo` возвращает `Running`-ревизию; проверить `kubectl rollout history` |
+
+---
+
+## 11. Ограничения
 
 | Ограничение | Почему |
 |---|---|
@@ -383,7 +427,7 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 
 ---
 
-## 11. Отличия и ограничения по сравнению с ДЗ6
+## 12. Отличия и ограничения по сравнению с ДЗ6
 
 | | ДЗ6 (`ci-cd-autodeploy.md`) | ДЗ8 (этот документ) |
 |---|---|---|

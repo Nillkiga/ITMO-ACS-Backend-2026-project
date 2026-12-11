@@ -28,3 +28,6 @@ local_vars.yml
 # `kustomize edit set image`, но это происходит только в workspace раннера,
 # в Git файл не уходит. На всякий случай — бэкапы kustomize.
 project/k8s/overlays/**/kustomization.yaml.bak
+
+# Временные файлы Word (~$Отчет.docx) — попадали в коммит случайно.
+~$*

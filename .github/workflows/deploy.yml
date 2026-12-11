@@ -43,10 +43,11 @@ jobs:
         with:
           node-version: 20
 
-      - name: TypeScript check (5 сервисов)
+      - name: TypeScript check (4 сервиса)
         working-directory: project
         run: |
-          dirs="gateway services/auth-user-service services/restaurant-service services/reservation-service services/review-service"
+          # gateway — plain JS (server.js), tsc к нему не применим.
+          dirs="services/auth-user-service services/restaurant-service services/reservation-service services/review-service"
           failed=""
           for dir in $dirs; do
             echo "::group::npm ci + tsc в $dir"
@@ -59,6 +60,10 @@ jobs:
             echo "::error::tsc упал в:$failed"
             exit 1
           fi
+
+      - name: Syntax check gateway (plain JS)
+        run: node --check gateway/server.js
+        working-directory: project
 
       - name: Validate kustomize (prod overlay)
         run: kubectl kustomize k8s/overlays/prod > /tmp/prod.yaml
@@ -147,11 +152,23 @@ jobs:
               kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
             done
 
-            echo "== 3. Применяем манифесты =="
+            echo "== 3. Импортируем образы в узлы k3d =="
             cd /opt/myproject/project
+            IMAGES=""
+            for svc in $DEPLOYS; do
+              IMAGES="$IMAGES $IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
+            done
+            for i in 1 2 3; do
+              # shellcheck disable=SC2086
+              if k3d image import $IMAGES -c restaurant-booking; then break; fi
+              [ "$i" -eq 3 ] && { echo "::error::k3d image import failed"; exit 1; }
+              sleep 10
+            done
+
+            echo "== 4. Применяем манифесты =="
             kubectl apply -k k8s/overlays/prod
 
-            echo "== 4. Ждём rollout =="
+            echo "== 5. Ждём rollout =="
             ROLLED=""
             ROLLOUT_OK=1
             for d in $DEPLOYS; do
@@ -171,7 +188,7 @@ jobs:
               exit 1
             fi
 
-            echo "== 5. Итог =="
+            echo "== 6. Итог =="
             kubectl -n "$NAMESPACE" get deploy -o wide
             kubectl -n "$NAMESPACE" get pods
 
@@ -214,7 +231,13 @@ jobs:
             for pair in "auth-user-service:8001" "restaurant-service:8002" \
                         "reservation-service:8003" "review-service:8004"; do
               svc=${pair%:*}; port=${pair#*:}
-              kubectl -n "$NAMESPACE" exec deploy/gateway -- \
-                wget -qO- "http://$svc:$port/health" || {
-                  echo "::error::$svc не отвечает на /health"; exit 1; }
+              ok=0
+              for i in 1 2 3 4 5; do
+                if kubectl -n "$NAMESPACE" exec deploy/gateway -- \
+                     wget -qO- "http://$svc:$port/health" >/dev/null 2>&1; then
+                  echo "$svc OK"; ok=1; break
+                fi
+                sleep 5
+              done
+              [ "$ok" -eq 1 ] || { echo "::error::$svc не отвечает на /health"; exit 1; }
             done
