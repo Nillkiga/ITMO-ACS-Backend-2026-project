@@ -11,13 +11,15 @@
 Задание ДЗ8: реализовать автоматизированный пайплайн CI/CD компонентов
 микросервисного приложения в целевую облачную инфраструктуру.
 
-Результат:
+**Статус: выполнено.** Последний прогон — все 8 проверок зелёные:
+`CI (lint + config)`, `Deploy to cluster`, 5 × `Release images (GHCR)`,
+`Verify deployed version`.
 
 | Требование ДЗ8 | Как выполнено |
 |---|---|
 | CI: сборка и проверка | джоба `ci`: `docker compose config`, `tsc --noEmit` в 4 TS-сервисах, `node --check` для gateway, `kustomize`-валидация |
 | Артефакт в registry | джоба `release`: 5 образов в GHCR с тегом `sha-<commit>` (immutable) |
-| CD: доставка в кластер | джоба `deploy`: `kustomize edit set image` → `kubectl apply -k` → `rollout status` |
+| CD: доставка в кластер | джоба `deploy`: `kustomize edit set image` → `docker pull` → `k3d image import` → `kubectl apply -k` → `rollout status` |
 | Проверки после деплоя | джоба `verify`: `/health` снаружи + проверка тега в кластере + health сервисов изнутри |
 | Откат при ошибке | `kubectl rollout undo` для всех уже обновлённых Deployment'ов |
 | Триггер | `push` в `main` (+ `workflow_dispatch` для ручного прогона) |
@@ -359,7 +361,7 @@ cd /opt/myproject/project
 1. Каталог: `https://github.com/Nillkiga/ITMO-ACS-Backend-2026-project/actions`.
 2. Ожидаемая цепочка джоб: `CI (lint + config)` → `Release images (GHCR)`
    → `Deploy to cluster` → `Verify deployed version`.
-3. Зелёный прогон — 5 release-джоб в матрице + 4 основные.
+3. Зелёный прогон — 5 release-джоб в матрице + 4 основные (8 проверок).
 4. На сервере:
 
 ```bash
@@ -387,6 +389,25 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 На снимке логов джобы `deploy` видно `::error::rollout failed, откатываем: …`
 и повторный `kubectl get pods`.
 
+### Где вставить скриншоты в docx
+
+В `reports/Отчет_ДЗ8_CICD_Cloud.docx` предусмотрены места под картинки
+(подпись «Рисунок N»). Список:
+
+| № | Что снять | Где взять |
+|---|---|---|
+| 1 | Схема пайплайна | §2 этого документа (можно снять прямо из .md) |
+| 2 | `.github/workflows/deploy.yml` | GitHub → файл, режим просмотра |
+| 3 | Все 8 зелёных проверок | Actions → последний run |
+| 4 | Лог джобы `deploy` (`Successfully imported 5 image(s)`) | Actions → Deploy to cluster |
+| 5 | `kubectl -n restaurant get deploy -o wide` | SSH на сервер |
+| 6 | `curl -i http://127.0.0.1:8010/health` | SSH на сервер |
+| 7 | `kubectl rollout history deploy/gateway` | SSH на сервер |
+| 8 | Страница пакетов GHCR с тегами `sha-…` | GitHub → Packages |
+
+Альтернатива ручной вставке: положить картинки в `reports/img/` и
+пересобрать docx — генератор понимает строки `![Подпись](img/файл.png)`.
+
 ---
 
 ## 9. Сборка отчёта: что приложить
@@ -398,12 +419,12 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 3. Архитектура пайплайна (§2 — скриншот схемы).
 4. `deploy.yml` (скриншот целиком или по джобам).
 5. Список секретов без значений (§6).
-6. Успешный прогон: все джобы зелёные.
+6. Успешный прогон: все 8 проверок зелёные.
 7. `kubectl -n restaurant get deploy -o wide` — образы с `sha-…`.
 8. `curl http://127.0.0.1:8010/health` после деплоя.
 9. `kubectl rollout history` и демонстрация отката.
 10. Страница пакетов GHCR.
-11. Ограничения (§10) и вывод.
+11. Ограничения (§11) и вывод.
 
 ---
 

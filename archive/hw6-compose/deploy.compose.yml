@@ -1,0 +1,82 @@
+# ----------------------------------------------------------------------------
+#  ДЗ6 — старый автодеплой через Docker Compose (архив)
+# ----------------------------------------------------------------------------
+#  Этот workflow использовался до ДЗ8: при пуше в main сервер делал
+#  `git reset --hard` + `docker compose up -d` в /opt/myproject/project.
+#
+#  Сейчас деплой идёт в кластер Kubernetes (см. .github/workflows/deploy.yml):
+#  GHCR → kustomize → kubectl apply → rollout. Этот файл оставлен для истории
+#  и для отчёта по ДЗ6; он НЕ запускается (лежит не в .github/workflows).
+#
+#  Чтобы вернуться к Compose-деплою: скопировать обратно в
+#  .github/workflows/deploy.yml.
+# ----------------------------------------------------------------------------
+
+name: Deploy (Compose, ДЗ6)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', '**/*.pdf', '**/*.docx']
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Check compose file
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker compose config
+        working-directory: project
+        run: |
+          docker compose --env-file .env.ci config --quiet
+
+  build:
+    name: Build images
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build docker images
+        working-directory: project
+        run: |
+          docker compose --env-file .env.ci build --pull
+
+  deploy:
+    name: Deploy to server
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          script: |
+            cd /opt/myproject
+            git fetch origin
+            git reset --hard origin/main
+            cd project
+            docker compose up -d --remove-orphans
+            sleep 10
+
+  healthcheck:
+    name: Health check
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check all services
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          script: |
+            cd /opt/myproject/project
+            chmod +x scripts/healthcheck.sh
+            ./scripts/healthcheck.sh
