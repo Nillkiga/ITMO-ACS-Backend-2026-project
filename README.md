@@ -135,7 +135,8 @@ ITMO-ACS-Backend-2026-project/
 │   ├── .env.example            # шаблон переменных
 │   └── .env.ci                 # переменные для CI
 ├── reports/                    # документация и отчёты
-└── .github/workflows/          # CI/CD
+├── archive/                    # переписанные версии (ДЗ6, Compose-деплой)
+└── .github/workflows/          # CI/CD (ДЗ8)
 ```
 
 ---
