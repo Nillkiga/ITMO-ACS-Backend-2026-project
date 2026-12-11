@@ -119,6 +119,18 @@ chore: drop placeholder secrets manifest
 4. Скриншот `git log` на сервере — коммит совпадает.
 5. Ограничения пайплайна.
 
+### 3.4 CI/CD для облачной инфраструктуры (ДЗ8)
+
+1. Схема пайплайна (CI → release в GHCR → deploy в кластер → verify).
+2. Скриншот `.github/workflows/deploy.yml`.
+3. Список секретов (без значений).
+4. Успешный прогон: все джобы зелёные, включая матрицу из 5 release-джоб.
+5. `kubectl -n restaurant get deploy -o wide` — образы с тегом `sha-<commit>`.
+6. `curl http://127.0.0.1:8010/health` после деплоя.
+7. `kubectl rollout history` и демонстрация отката.
+8. Страница пакетов GHCR с тегами `sha-…`.
+9. Ограничения пайплайна.
+
 ### 3.5 Развёртывание в Kubernetes
 
 1. `kubectl get nodes`.
@@ -188,6 +200,8 @@ chore: drop placeholder secrets manifest
 | `Отчет_ЛР5_Ansible.docx` | отчёт по Ansible |
 | `Отчет_ЛР6_Мониторинг.docx` | отчёт по мониторингу |
 | `Отчет_ЛР7_Kubernetes.docx` | отчёт по Kubernetes |
+| `Отчет_ДЗ8_CICD_Cloud.docx` | отчёт по CI/CD для облака (ДЗ8) |
+| `ci-cd-cloud.md` | markdown-версия отчёта по ДЗ8 |
 | `REPORT_LR7.md` | markdown-версия отчёта по Kubernetes |
 | `REPORT_TEMPLATE.md` | шаблон отчёта по Ansible |
 

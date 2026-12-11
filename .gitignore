@@ -23,3 +23,8 @@ local_vars.yml
 .vscode/
 .idea/
 *.iml
+
+# Kustomize (ДЗ8): CI подставляет тег sha-<commit> через
+# `kustomize edit set image`, но это происходит только в workspace раннера,
+# в Git файл не уходит. На всякий случай — бэкапы kustomize.
+project/k8s/overlays/**/kustomization.yaml.bak

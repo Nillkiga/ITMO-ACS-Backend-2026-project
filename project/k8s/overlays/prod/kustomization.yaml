@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Overlay для прод-окружения (сервер 82.179.250.71, k3d-кластер restaurant-booking).
+#
+# CI (ДЗ8) на каждом пуше в main:
+#   1. собирает 5 образов и пушит в GHCR с тегом sha-<commit>;
+#   2. подставляет этот тег здесь через `kustomize edit set image`;
+#   3. применяет результат: `kubectl apply -k k8s/overlays/prod`.
+#
+# Секреты (Secret app-secrets, imagePullSecret ghcr-pull) в Git НЕ лежат —
+# они создаются на сервере один раз вручную (см. README_DEPLOY.md).
+#
+# ВАЖНО: при ручном развёртывании после CI в этом файле останется тег
+# sha-<коммит>. Это нормально: перед следующим пуском CI перезапишет его.
+
+resources:
+  - ../../app
+
+# Тег по умолчанию для ручного развёртывания. CI перезаписывает его на
+# конкретный sha перед применением.
+images:
+  - name: ghcr.io/nillkiga/restaurant-booking/gateway
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/auth-user-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/restaurant-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/reservation-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/review-service
+    newTag: latest

@@ -1,68 +1,220 @@
 name: Deploy
 
+# ДЗ8: CI/CD для облачной инфраструктуры.
+#
+# Цепочка:
+#   ci      — проверить compose-конфиг и типы во всех сервисах;
+#   release — собрать 5 образов и запушить в GHCR с тегом sha-<commit>;
+#   deploy  — на сервере: git reset → подставить тег в kustomize →
+#             kubectl apply -k → дождаться rollout (при провале — откат);
+#   verify  — смоук-тест через gateway и проверка тега в кластере.
+#
+# Почему так, а не `git pull` + `docker compose up`:
+#   в облаке/кластере поды пересоздаются на любом узле, локальные образы
+#   с сервера «не переезжают». Артефакт должен жить в registry, а кластер
+#   — получать его по immutable-тегу.
+
 on:
   push:
     branches: [main]
     paths-ignore: ['**/*.md', '**/*.pdf', '**/*.docx']
   workflow_dispatch:
 
+env:
+  IMAGE_PREFIX: ghcr.io/nillkiga/restaurant-booking
+  NAMESPACE: restaurant
+  REGISTRY: ghcr.io
+
 jobs:
-  check:
-    name: Check compose file
+  # --------------------------------------------------------------------------
+  # 1. Непрерывная интеграция: проверки без побочных эффектов
+  # --------------------------------------------------------------------------
+  ci:
+    name: CI (lint + config)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
       - name: Validate docker compose config
         working-directory: project
-        run: |
-          docker compose --env-file .env.ci config --quiet
+        run: docker compose --env-file .env.ci config --quiet
 
-  build:
-    name: Build images
-    needs: check
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build docker images
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: TypeScript check (5 сервисов)
         working-directory: project
         run: |
-          docker compose --env-file .env.ci build --pull
+          dirs="gateway services/auth-user-service services/restaurant-service services/reservation-service services/review-service"
+          failed=""
+          for dir in $dirs; do
+            echo "::group::npm ci + tsc в $dir"
+            if ! (cd "$dir" && npm ci --no-audit --no-fund && npx tsc --noEmit); then
+              failed="$failed $dir"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::tsc упал в:$failed"
+            exit 1
+          fi
 
+      - name: Validate kustomize (prod overlay)
+        run: kubectl kustomize k8s/overlays/prod > /tmp/prod.yaml
+        working-directory: project
+
+  # --------------------------------------------------------------------------
+  # 2. Сборка и публикация образов
+  # --------------------------------------------------------------------------
+  release:
+    name: Release images (GHCR)
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gateway
+            context: project/gateway
+          - name: auth-user-service
+            context: project/services/auth-user-service
+          - name: restaurant-service
+            context: project/services/restaurant-service
+          - name: reservation-service
+            context: project/services/reservation-service
+          - name: review-service
+            context: project/services/review-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:sha-${{ github.sha }}
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # --------------------------------------------------------------------------
+  # 3. Деплой в кластер
+  # --------------------------------------------------------------------------
   deploy:
-    name: Deploy to server
-    needs: build
+    name: Deploy to cluster
+    needs: release
     runs-on: ubuntu-24.04
     steps:
-      - name: Deploy via SSH
+      - name: Deploy via SSH (kustomize + rollout + rollback)
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          NAMESPACE: ${{ env.NAMESPACE }}
+          COMMIT_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          envs: IMAGE_PREFIX,NAMESPACE,COMMIT_SHA
           script: |
+            set -euo pipefail
+
+            DEPLOYS="gateway auth-user-service restaurant-service reservation-service review-service"
+
+            echo "== 1. Обновляем код на сервере =="
             cd /opt/myproject
             git fetch origin
             git reset --hard origin/main
-            cd project
-            docker compose up -d --remove-orphans
-            sleep 10
 
-  healthcheck:
-    name: Health check
+            echo "== 2. Подставляем immutable-тег в prod overlay =="
+            cd /opt/myproject/project/k8s/overlays/prod
+            for svc in $DEPLOYS; do
+              kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
+            done
+
+            echo "== 3. Применяем манифесты =="
+            cd /opt/myproject/project
+            kubectl apply -k k8s/overlays/prod
+
+            echo "== 4. Ждём rollout =="
+            ROLLED=""
+            ROLLOUT_OK=1
+            for d in $DEPLOYS; do
+              if kubectl -n "$NAMESPACE" rollout status "deploy/$d" --timeout=180s; then
+                ROLLED="$ROLLED $d"
+              else
+                ROLLOUT_OK=0
+                break
+              fi
+            done
+            if [ "$ROLLOUT_OK" -ne 1 ]; then
+              echo "::error::rollout failed, откатываем:$ROLLED"
+              for d in $ROLLED; do
+                kubectl -n "$NAMESPACE" rollout undo "deploy/$d" || true
+              done
+              kubectl -n "$NAMESPACE" get pods -o wide
+              exit 1
+            fi
+
+            echo "== 5. Итог =="
+            kubectl -n "$NAMESPACE" get deploy -o wide
+            kubectl -n "$NAMESPACE" get pods
+
+  # --------------------------------------------------------------------------
+  # 4. Проверка после деплоя
+  # --------------------------------------------------------------------------
+  verify:
+    name: Verify deployed version
     needs: deploy
     runs-on: ubuntu-24.04
     steps:
-      - name: Check all services
+      - name: Smoke test + check image tag
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          NAMESPACE: ${{ env.NAMESPACE }}
+          COMMIT_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          known_hosts: ${{ secrets.SSH_KNOWN_HOSTS }}
+          envs: IMAGE_PREFIX,NAMESPACE,COMMIT_SHA
           script: |
-            cd /opt/myproject/project
-            chmod +x scripts/healthcheck.sh
-            ./scripts/healthcheck.sh
+            set -euo pipefail
+            expected="$IMAGE_PREFIX/gateway:sha-$COMMIT_SHA"
+
+            echo "== 1. Gateway отвечает =="
+            curl -fsS --retry 10 --retry-delay 3 --retry-connrefused \
+              http://127.0.0.1:8010/health
+
+            echo "== 2. В кластере реально запущен новый тег =="
+            actual=$(kubectl -n "$NAMESPACE" get deploy gateway \
+              -o jsonpath='{.spec.template.spec.containers[0].image}')
+            echo "expected: $expected"
+            echo "actual:   $actual"
+            test "$expected" = "$actual"
+
+            echo "== 3. Сервисы живы изнутри кластера =="
+            for pair in "auth-user-service:8001" "restaurant-service:8002" \
+                        "reservation-service:8003" "review-service:8004"; do
+              svc=${pair%:*}; port=${pair#*:}
+              kubectl -n "$NAMESPACE" exec deploy/gateway -- \
+                wget -qO- "http://$svc:$port/health" || {
+                  echo "::error::$svc не отвечает на /health"; exit 1; }
+            done

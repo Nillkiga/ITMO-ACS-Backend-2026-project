@@ -1,0 +1,109 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Kustomization РґР»СЏ РїСЂРёР»РѕР¶РµРЅРёСЏ (gateway + 4 РјРёРєСЂРѕСЃРµСЂРІРёСЃР°).
+#
+# Р›Р 7-РјР°РЅРёС„РµСЃС‚С‹ (03-services.yaml, 04-gateway.yaml) РѕСЃС‚Р°СЋС‚СЃСЏ РёСЃС…РѕРґРЅРёРєРѕРј.
+# Р—РґРµСЃСЊ С‚РѕР»СЊРєРѕ С‚Рѕ, С‡С‚Рѕ РЅСѓР¶РЅРѕ РґР»СЏ CI/CD (Р”Р—8):
+#   - РѕР±СЂР°Р·С‹ Р¶РёРІСѓС‚ РІ GHCR Рё С‚СЏРЅСѓС‚СЃСЏ РёР· registry, Р° РЅРµ РёР· Р»РѕРєР°Р»СЊРЅРѕРіРѕ docker;
+#   - imagePullPolicy РїРµСЂРµРєР»СЋС‡Р°РµС‚СЃСЏ СЃ Never РЅР° IfNotPresent;
+#   - imagePullSecret ghcr-pull СѓР¶Рµ РµСЃС‚СЊ РІ namespace (СЃРѕР·РґР°С‘С‚СЃСЏ РѕРґРёРЅ СЂР°Р·
+#     РІСЂСѓС‡РЅСѓСЋ, СЃРј. project/k8s/README_DEPLOY.md, СЂР°Р·РґРµР» 9).
+#
+# Р’РђР–РќРћ: patch-Рё Р·Р°РґР°РЅС‹ РѕС‚РґРµР»СЊРЅРѕ РґР»СЏ РєР°Р¶РґРѕРіРѕ Deployment. РЎС‚СЂР°С‚РµРіРёС‡РµСЃРєРёР№ merge
+# РІ kustomize РЅРµ СЃРєР»РµРёРІР°РµС‚ СЃРїРёСЃРєРё РїРѕ name (РєР°Рє `kubectl patch`), РїРѕСЌС‚РѕРјСѓ
+# РѕРґРёРЅ РѕР±С‰РёР№ patch РЅР° РІСЃРµ Deployment РїРѕРґРјРµРЅСЏР» Р±С‹ СЃРїРёСЃРѕРє containers С†РµР»РёРєРѕРј.
+
+resources:
+  - 03-services.yaml
+  - 04-gateway.yaml
+
+images:
+  - name: restaurant-booking-gateway
+    newName: ghcr.io/nillkiga/restaurant-booking/gateway
+    newTag: latest
+  - name: restaurant-booking-auth-user-service
+    newName: ghcr.io/nillkiga/restaurant-booking/auth-user-service
+    newTag: latest
+  - name: restaurant-booking-restaurant-service
+    newName: ghcr.io/nillkiga/restaurant-booking/restaurant-service
+    newTag: latest
+  - name: restaurant-booking-reservation-service
+    newName: ghcr.io/nillkiga/restaurant-booking/reservation-service
+    newTag: latest
+  - name: restaurant-booking-review-service
+    newName: ghcr.io/nillkiga/restaurant-booking/review-service
+    newTag: latest
+
+patches:
+  - target: { kind: Deployment, name: gateway }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: gateway
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            containers:
+              - name: gateway
+                imagePullPolicy: IfNotPresent
+  - target: { kind: Deployment, name: auth-user-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: auth-user-service
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            containers:
+              - name: auth-user-service
+                imagePullPolicy: IfNotPresent
+  - target: { kind: Deployment, name: restaurant-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: restaurant-service
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            containers:
+              - name: restaurant-service
+                imagePullPolicy: IfNotPresent
+  - target: { kind: Deployment, name: reservation-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: reservation-service
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            containers:
+              - name: reservation-service
+                imagePullPolicy: IfNotPresent
+  - target: { kind: Deployment, name: review-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: review-service
+      spec:
+        template:
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            containers:
+              - name: review-service
+                imagePullPolicy: IfNotPresent
+

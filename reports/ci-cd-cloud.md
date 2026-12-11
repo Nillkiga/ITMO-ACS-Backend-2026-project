@@ -1,0 +1,405 @@
+# CI/CD для облачной инфраструктуры (ДЗ8)
+
+Автоматизированный пайплайн непрерывной интеграции и доставки микросервисного
+приложения **Restaurant Booking** в целевой кластер Kubernetes на сервере
+`82.179.250.71` (k3d).
+
+---
+
+## 1. Цель и результат
+
+Задание ДЗ8: реализовать автоматизированный пайплайн CI/CD компонентов
+микросервисного приложения в целевую облачную инфраструктуру.
+
+Результат:
+
+| Требование ДЗ8 | Как выполнено |
+|---|---|
+| CI: сборка и проверка | джоба `ci`: `docker compose config`, `tsc --noEmit` в 5 сервисах, `kustomize`-валидация |
+| Артефакт в registry | джоба `release`: 5 образов в GHCR с тегом `sha-<commit>` (immutable) |
+| CD: доставка в кластер | джоба `deploy`: `kustomize edit set image` → `kubectl apply -k` → `rollout status` |
+| Проверки после деплоя | джоба `verify`: `/health` снаружи + проверка тега в кластере + health сервисов изнутри |
+| Откат при ошибке | `kubectl rollout undo` для всех уже обновлённых Deployment'ов |
+| Триггер | `push` в `main` (+ `workflow_dispatch` для ручного прогона) |
+
+Ключевое отличие от ДЗ6: ДЗ6 обновлял **Docker Compose** на сервере
+(`git pull` + `docker compose up`). ДЗ8 обновляет **кластер Kubernetes**
+через registry, kustomize и rollout — образ не собирается на сервере и не
+пропадает при пересоздании подов.
+
+---
+
+## 2. Архитектура пайплайна
+
+```
+          push в main
+              │
+              ▼
+┌─────────────────────────────────────────────────────────────┐
+│ ci  (ubuntu-24.04)                                          │
+│   • docker compose --env-file .env.ci config                │
+│   • npm ci + tsc --noEmit × 5 сервисов                      │
+│   • kubectl kustomize k8s/overlays/prod                     │
+└───────────────────────────────┬─────────────────────────────┘
+                                │ needs
+                                ▼
+┌─────────────────────────────────────────────────────────────┐
+│ release  (matrix: gateway + 4 сервиса)                      │
+│   • docker/build-push-action                                │
+│   • теги sha-<commit> и latest                              │
+│   • push в ghcr.io/nillkiga/restaurant-booking/<svc>        │
+│   • кэш через type=gha                                      │
+└───────────────────────────────┬─────────────────────────────┘
+                                │ needs
+                                ▼
+┌─────────────────────────────────────────────────────────────┐
+│ deploy  (SSH на сервер)                                     │
+│   git fetch + git reset --hard origin/main                  │
+│   kustomize edit set image …=…:sha-<commit>                 │
+│   kubectl apply -k k8s/overlays/prod                       │
+│   kubectl rollout status deploy/<svc> (180 s)              │
+│   ── при провале: kubectl rollout undo ──                   │
+└───────────────────────────────┬─────────────────────────────┘
+                                │ needs
+                                ▼
+┌─────────────────────────────────────────────────────────────┐
+│ verify  (SSH на сервер)                                     │
+│   curl http://127.0.0.1:8010/health                         │
+│   тег в кластере == sha-<commit>                            │
+│   wget /health у 4 сервисов изнутри кластера                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 3. Образы и registry
+
+Образы собираются на раннере из тех же Dockerfile, что и Docker Compose,
+и публикуются в **GitHub Container Registry**:
+
+| Сервис | Образ | Dockerfile |
+|---|---|---|
+| gateway | `ghcr.io/nillkiga/restaurant-booking/gateway` | `project/gateway/Dockerfile` |
+| auth-user-service | `ghcr.io/nillkiga/restaurant-booking/auth-user-service` | `project/services/auth-user-service/Dockerfile` |
+| restaurant-service | `ghcr.io/nillkiga/restaurant-booking/restaurant-service` | `project/services/restaurant-service/Dockerfile` |
+| reservation-service | `ghcr.io/nillkiga/restaurant-booking/reservation-service` | `project/services/reservation-service/Dockerfile` |
+| review-service | `ghcr.io/nillkiga/restaurant-booking/review-service` | `project/services/review-service/Dockerfile` |
+
+Теги:
+
+- `sha-<первые 12 символов коммита>` — **immutable**, именно его деплоит CI.
+  Такой тег не перезаписывается, значит откат `rollout undo` гарантированно
+  вернёт тот образ, что был раньше;
+- `latest` — для ручного `docker pull` и для первого ручного запуска.
+
+Почему не собирать образы на сервере (как в ЛР7):
+
+1. В облаке/кластере под может быть пересоздан на другом узле — образ из
+   локального docker хоста ему не доступен;
+2. артефакт, собранный на раннере и проверенный в `ci`, отличается от
+   «того, что случайно собрало `docker compose up` на сервере»;
+3. нет отката: `latest` перезаписан — вернуть предыдущую версию нельзя.
+
+Права и доступ настраиваются один раз — см. [`.github/REGISTRY.md`](../.github/REGISTRY.md).
+
+---
+
+## 4. Kustomize: как устроены манифесты
+
+ЛР7-манифесты остаются исходниками и продолжают работать вручную:
+
+```
+k8s/
+├── 00-namespace.yaml … 07-backup.yaml     # ЛР7, `kubectl apply -f k8s/`
+├── app/                                   # kustomize-база приложения
+│   ├── kustomization.yaml                 # образы GHCR, IfNotPresent, ghcr-pull
+│   ├── 03-services.yaml                   # копия ЛР7-манифеста
+│   └── 04-gateway.yaml                    # копия ЛР7-манифеста
+└── overlays/
+    ├── prod/  kustomization.yaml          # деплой из CI (тег sha-<commit>)
+    └── local/ kustomization.yaml          # ручной режим k3d (imagePullPolicy: Never)
+```
+
+База (`app/`) решает три вещи:
+
+1. **имена образов** — через секцию `images:` заменяются на GHCR;
+2. **политика загрузки** — `imagePullPolicy: Never` в ЛР7 был нужен из-за
+   `k3d image import`; для registry нужен `IfNotPresent`;
+3. **pull-secret** — `imagePullSecrets: [{ name: ghcr-pull }]` во всех
+   Deployment'ах.
+
+Overlay `prod` только меняет тег:
+
+```bash
+kustomize edit set image ghcr.io/nillkiga/restaurant-booking/gateway=…:sha-abc123
+```
+
+> Подводный камень. В kustomize стратегический merge не склеивает
+> списки по name (в отличие от `kubectl patch`). Один общий patch на
+> `target: {kind: Deployment}` подменил бы `containers` целиком и сломал
+> `gateway` (в него попал бы контейнер `auth-user-service`). Поэтому в
+> `app/kustomization.yaml` патчи заданы отдельно для каждого Deployment.
+> Проверка: `kubectl kustomize k8s/overlays/prod | grep -c "kind: Deployment"`
+> → `5`, и у каждого Deployment ровно один контейнер со своим именем.
+
+---
+
+## 5. Workflow `.github/workflows/deploy.yml`
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', '**/*.pdf', '**/*.docx']
+  workflow_dispatch:
+
+env:
+  IMAGE_PREFIX: ghcr.io/nillkiga/restaurant-booking
+  NAMESPACE: restaurant
+  REGISTRY: ghcr.io
+
+jobs:
+  ci:
+    name: CI (lint + config)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # … compose config, tsc × 5, kustomize build …
+
+  release:
+    name: Release images (GHCR)
+    needs: ci
+    permissions: { contents: read, packages: write }
+    # matrix по 5 сервисам + docker/build-push-action
+
+  deploy:
+    name: Deploy to cluster
+    needs: release
+    # appleboy/ssh-action → kustomize edit set image → kubectl apply -k
+    # → rollout status → при провале rollout undo
+
+  verify:
+    name: Verify deployed version
+    needs: deploy
+    # curl /health → сравнение тега → /health четырёх сервисов изнутри
+```
+
+Полный файл — [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml).
+
+Ключевые фрагменты:
+
+Джоба `release` (сборка одного сервиса из матрицы):
+
+```yaml
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:sha-${{ github.sha }}
+            ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+```
+
+Деплой (основная часть скрипта):
+
+```bash
+cd /opt/myproject
+git fetch origin
+git reset --hard origin/main
+
+cd /opt/myproject/project/k8s/overlays/prod
+for svc in $DEPLOYS; do
+  kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:sha-$COMMIT_SHA"
+done
+
+cd /opt/myproject/project
+kubectl apply -k k8s/overlays/prod
+
+for d in $DEPLOYS; do
+  if kubectl -n "$NAMESPACE" rollout status "deploy/$d" --timeout=180s; then
+    ROLLED="$ROLLED $d"
+  else
+    ROLLOUT_OK=0; break
+  fi
+done
+
+if [ "$ROLLOUT_OK" -ne 1 ]; then
+  for d in $ROLLED; do kubectl -n "$NAMESPACE" rollout undo "deploy/$d"; done
+  exit 1
+fi
+```
+
+Проверка тега в `verify` — защита от «зелёного» пайплайна, который на самом
+деле ничего не обновил:
+
+```bash
+expected="$IMAGE_PREFIX/gateway:sha-$COMMIT_SHA"
+actual=$(kubectl -n restaurant get deploy gateway \
+  -o jsonpath='{.spec.template.spec.containers[0].image}')
+test "$expected" = "$actual"
+```
+
+---
+
+## 6. Секреты репозитория
+
+Settings → Secrets and variables → Actions. Значения в отчёт **не вписываются**.
+
+| Секрет | Что это | Используется |
+|---|---|---|
+| `SSH_HOST` | внешний IP сервера | `deploy`, `verify` |
+| `SSH_PORT` | `22` | `deploy`, `verify` |
+| `SSH_USER` | `allah` | `deploy`, `verify` |
+| `SSH_KEY` | приватный deploy-ключ целиком | `deploy`, `verify` |
+| `GITHUB_TOKEN` | встроенный, автоматически | `release` (push в GHCR) |
+
+`SSH_KEY` — тот же ключ, что в ДЗ6 (`~/.ssh/gh_deploy`), если он уже
+добавлен в `~/.ssh/authorized_keys` на сервере. Иначе — сгенерировать заново
+по инструкции из [CI/CD и автодеплой §3.1](ci-cd-autodeploy.md#31-генерация-ключа).
+
+> `appleboy/ssh-action@v1.2.0` не принимает `known_hosts` (это warning, не
+> ошибка), поэтому параметр убран: пакет-версия action указана явно.
+> Если нужна строгая проверка host key — `fingerprint: ${{ secrets.SSH_FINGERPRINT }}`.
+
+---
+
+## 7. Настройка один раз
+
+### 7.1 GitHub
+
+1. Settings → Actions → General → Workflow permissions →
+   **Read and write permissions** (иначе `GITHUB_TOKEN` не сможет пушить в GHCR).
+2. Проверить secrets из §6.
+
+### 7.2 Сервер
+
+```bash
+# kustomize нужен в PATH (в CI он уже есть вместе с kubectl)
+curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+sudo mv kustomize /usr/local/bin/
+
+# pull-secret для GHCR: PAT (classic) со scope read:packages
+kubectl -n restaurant create secret docker-registry ghcr-pull \
+  --docker-server=ghcr.io \
+  --docker-username=<github-логин> \
+  --docker-password=<PAT>
+
+kubectl -n restaurant get secret ghcr-pull -o jsonpath='{.type}'
+# kubernetes.io/dockerconfigjson
+```
+
+Проверить, что образ тянется:
+
+```bash
+docker login ghcr.io -u <github-логин>      # вставить PAT
+docker pull ghcr.io/nillkiga/restaurant-booking/gateway:latest
+```
+
+> На хосте сервера Docker должен видеть тот же kubeconfig, что и у `kubectl`
+> (по умолчанию `~/.kube/config`). Если k3d создан от `root`-а — выполнять
+> `kubectl`-команды из-под того же пользователя, под которым запускается
+> `appleboy/ssh-action` (`allah`).
+
+### 7.3 Первый ручной прогон
+
+```bash
+cd /opt/myproject/project
+./scripts/k8s-deploy.sh latest
+```
+
+Если всё прошло — дальше CI делает то же самое на каждый пуш.
+
+---
+
+## 8. Проверка пайплайна
+
+1. Каталог: `https://github.com/Nillkiga/ITMO-ACS-Backend-2026-project/actions`.
+2. Ожидаемая цепочка джоб: `CI (lint + config)` → `Release images (GHCR)`
+   → `Deploy to cluster` → `Verify deployed version`.
+3. Зелёный прогон — 5 release-джоб в матрице + 4 основные.
+4. На сервере:
+
+```bash
+kubectl -n restaurant get deploy -o wide
+kubectl -n restaurant get pods
+kubectl -n restaurant rollout history deploy/gateway
+curl -i http://127.0.0.1:8010/health
+```
+
+5. В GHCR: Packages → `restaurant-booking/gateway` и т.д., у каждого тега
+   `sha-…` видны дата и коммит.
+
+### Как воспроизвести автоматический откат
+
+```bash
+# 1. временно уроним образ (например, сломанный ENV) и запушь в main
+# 2. rollout status упал → ci-пайплайн выполнил rollout undo
+kubectl -n restaurant rollout history deploy/auth-user-service
+#   REVISION 3  ← сломанная
+#   REVISION 2  ← к ней откатились
+kubectl -n restaurant rollout status deploy/auth-user-service
+#   deployment "auth-user-service" successfully rolled out
+```
+
+На снимке логов джобы `deploy` видно `::error::rollout failed, откатываем: …`
+и повторный `kubectl get pods`.
+
+---
+
+## 9. Сборка отчёта: что приложить
+
+По шаблону `reports/reports-and-templates.md`:
+
+1. Цель работы.
+2. Исходное окружение (сервер, k3d, GHCR, версии `kubectl`/`kustomize`).
+3. Архитектура пайплайна (§2 — скриншот схемы).
+4. `deploy.yml` (скриншот целиком или по джобам).
+5. Список секретов без значений (§6).
+6. Успешный прогон: все джобы зелёные.
+7. `kubectl -n restaurant get deploy -o wide` — образы с `sha-…`.
+8. `curl http://127.0.0.1:8010/health` после деплоя.
+9. `kubectl rollout history` и демонстрация отката.
+10. Страница пакетов GHCR.
+11. Ограничения (§10) и вывод.
+
+---
+
+## 10. Ограничения
+
+| Ограничение | Почему |
+|---|---|
+| Один сервер и один узел k3d | **SPOF** — если сервер недоступен, пайплайн тоже бесполезен |
+| Деплой по SSH | нет GitOps: кластер не «смотрит» в Git сам, это push-модель |
+| k3d, а не managed Kubernetes | в дизайне ДЗ7 целевой — Managed Kubernetes; здесь реализован локальный кластер по причине ресурсов |
+| Нет тестов приложения | `tsc` проверяет типы, но не поведение (юнит-тесты в проекте отсутствуют) |
+| Откат только приложения | `kubectl rollout undo` откатывает Deployment; если сломан манифест с новым ресурсом, откатывать нужно руками |
+| Миграции схемы БД не автоматизированы | TypeORM `synchronize` — учебный режим; в проде нужен отдельный job миграций до rollout |
+| `verify` бьёт в `127.0.0.1:8010` | gateway опубликован только на localhost; публичный доступ настроен через SSH-туннель (ЛР7) |
+
+---
+
+## 11. Отличия и ограничения по сравнению с ДЗ6
+
+| | ДЗ6 (`ci-cd-autodeploy.md`) | ДЗ8 (этот документ) |
+|---|---|---|
+| Цель деплоя | Docker Compose на сервере | кластер k3d |
+| Артефакт | нет (сборка на сервере) | образ в GHCR с immutable-тегом |
+| Применение | `docker compose up -d` | `kubectl apply -k` + rollout |
+| Проверка | HTTP healthcheck compose | `/health` + сравнение тега + health изнутри |
+| Откат | отсутствует | `kubectl rollout undo` |
+| Триггер | push в `main` | push в `main` + `workflow_dispatch` |
+
+---
+
+## См. также
+
+- [Развёртывание в Kubernetes](kubernetes-deployment.md)
+- [Технический дизайн облака](cloud-technical-design.md)
+- [CI/CD и автодеплой (ДЗ6)](ci-cd-autodeploy.md)
+- [Отчёты и шаблоны](reports-and-templates.md)
+- [`.github/REGISTRY.md`](../.github/REGISTRY.md) — настройка GHCR

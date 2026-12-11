@@ -148,11 +148,43 @@ k3d cluster delete restaurant-booking
 |---|---|
 | `00-namespace.yaml` | namespace `restaurant` |
 | `02-databases.yaml` | 4 PostgreSQL + RabbitMQ + PVC |
-| `03-services.yaml` | 4 микросервиса + Services |
-| `04-gateway.yaml` | gateway (LoadBalancer) |
+| `03-services.yaml` | 4 микросервиса + Services (исходник ЛР7) |
+| `04-gateway.yaml` | gateway (LoadBalancer, исходник ЛР7) |
 | `05-monitoring.yaml` | Prometheus, Loki, Promtail, Grafana, exporters |
 | `06-hpa.yaml` | автоскейлинг по CPU |
 | `07-backup.yaml` | CronJob: ежедневный pg_dump 4 БД + PVC, хранение 7 дней |
+| `app/` | kustomize-база: копии `03`/`04` + образы из GHCR, `IfNotPresent`, `imagePullSecret` |
+## ДЗ8: деплой из CI (кратко)
+
+Полный гайд — [reports/ci-cd-cloud.md](../../reports/ci-cd-cloud.md).
+
+Один раз:
+
+1. GitHub → Settings → Actions → General → **Read and write permissions**.
+2. На сервере — pull-secret для GHCR:
+
+```bash
+kubectl -n restaurant create secret docker-registry ghcr-pull \
+  --docker-server=ghcr.io \
+  --docker-username=<github-логин> \
+  --docker-password=<PAT со scope read:packages>
+```
+
+Дальше каждый пуш в `main` собирает образы, пушит их в GHCR и применяет
+`kubectl apply -k k8s/overlays/prod`. Ручной повтор:
+
+```bash
+cd /opt/myproject/project
+./scripts/k8s-deploy.sh                       # тег = текущий коммит
+./scripts/k8s-deploy.sh sha-abc123def456      # конкретный тег
+```
+
+Откат:
+
+```bash
+kubectl -n restaurant rollout undo deploy/gateway
+kubectl -n restaurant rollout history deploy/gateway
+```
 
 ## Ограничения (для отчёта)
 

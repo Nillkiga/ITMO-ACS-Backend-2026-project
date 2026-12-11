@@ -1,0 +1,97 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Overlay РґР»СЏ Р»РѕРєР°Р»СЊРЅРѕРіРѕ РєР»Р°СЃС‚РµСЂР° k3d Р±РµР· CI (Р›Р 7, СЂСѓС‡РЅРѕР№ СЂРµР¶РёРј).
+#
+# РћР±СЂР°Р·С‹ СЃРѕР±РёСЂР°СЋС‚СЃСЏ РЅР° СЃРµСЂРІРµСЂРµ Рё РёРјРїРѕСЂС‚РёСЂСѓСЋС‚СЃСЏ С‡РµСЂРµР· `k3d image import`,
+# РїРѕСЌС‚РѕРјСѓ:
+#   - РёРјРµРЅР° РѕР±СЂР°Р·РѕРІ РѕСЃС‚Р°СЋС‚СЃСЏ Р»РѕРєР°Р»СЊРЅС‹РјРё (Р±РµР· ghcr.io);
+#   - imagePullPolicy РїСЂРёРЅСѓРґРёС‚РµР»СЊРЅРѕ РІРѕР·РІСЂР°С‰Р°РµС‚СЃСЏ Рє Never.
+#
+# Р—Р°РїСѓСЃРє:
+#   kubectl kustomize k8s/overlays/local
+#   kubectl apply -k k8s/overlays/local
+
+resources:
+  - ../../app
+
+images:
+  - name: ghcr.io/nillkiga/restaurant-booking/gateway
+    newName: restaurant-booking-gateway
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/auth-user-service
+    newName: restaurant-booking-auth-user-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/restaurant-service
+    newName: restaurant-booking-restaurant-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/reservation-service
+    newName: restaurant-booking-reservation-service
+    newTag: latest
+  - name: ghcr.io/nillkiga/restaurant-booking/review-service
+    newName: restaurant-booking-review-service
+    newTag: latest
+
+patches:
+  - target: { kind: Deployment, name: gateway }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: gateway
+      spec:
+        template:
+          spec:
+            containers:
+              - name: gateway
+                imagePullPolicy: Never
+  - target: { kind: Deployment, name: auth-user-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: auth-user-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: auth-user-service
+                imagePullPolicy: Never
+  - target: { kind: Deployment, name: restaurant-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: restaurant-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: restaurant-service
+                imagePullPolicy: Never
+  - target: { kind: Deployment, name: reservation-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: reservation-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: reservation-service
+                imagePullPolicy: Never
+  - target: { kind: Deployment, name: review-service }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: review-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: review-service
+                imagePullPolicy: Never
+
+

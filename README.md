@@ -21,7 +21,7 @@
 |---|---|
 | [**Автоматизация настройки сервера**](reports/server-automation-settings.md) | Ansible: инвентарь, роли, плейбуки, идемпотентность, ошибки |
 | [**Мониторинг и логи**](reports/monitoring-and-logs.md) | Prometheus, Grafana, Loki, Promtail, exporters, алерты, Sentry |
-| [**CI/CD и автодеплой**](reports/ci-cd-autodeploy.md) | GitHub Actions, SSH-секреты, ключи, пайплайн |
+| [**CI/CD и автодеплой**](reports/ci-cd-autodeploy.md) | GitHub Actions, SSH-секреты, ключи, пайплайн (ДЗ6, Compose) |
 
 ### Облако и оркестрация
 
@@ -29,6 +29,7 @@
 |---|---|
 | [**Технический дизайн облака**](reports/cloud-technical-design.md) | архитектура в облаке, ресурсы, сеть, отказоустойчивость, RPO/RTO, стоимость |
 | [**Развёртывание в Kubernetes**](reports/kubernetes-deployment.md) | k3d, манифесты, PVC, HPA, бэкапы, все команды и ошибки |
+| [**CI/CD для облака**](reports/ci-cd-cloud.md) | ДЗ8: GHCR, kustomize, rollout, автодеплой в кластер, откат |
 
 ### Оформление
 
@@ -57,6 +58,7 @@
 | Настроить сервер с нуля | [Ansible](reports/server-automation-settings.md) |
 | Поднять Grafana и смотреть метрики | [Мониторинг](reports/monitoring-and-logs.md) |
 | Настроить автодеплой | [CI/CD](reports/ci-cd-autodeploy.md) |
+| Настроить CI/CD для кластера | [CI/CD для облака](reports/ci-cd-cloud.md) |
 | Запустить в Kubernetes | [Kubernetes](reports/kubernetes-deployment.md) |
 | Спроектировать облако | [Дизайн](reports/cloud-technical-design.md) |
 | Сдать отчёт | [Отчёты](reports/reports-and-templates.md) |
@@ -153,6 +155,7 @@ ITMO-ACS-Backend-2026-project/
 | **RPO / RTO** | [Дизайн §6](reports/cloud-technical-design.md#rpo-и-rto) |
 | **HPA** | [Дизайн §7](reports/cloud-technical-design.md#7-масштабирование) |
 | **PVC и local-path** | [Kubernetes §13.1](reports/kubernetes-deployment.md#131-почему-pvc-удалять-вместе-с-pv) |
+| **Registry, kustomize, rollout, откат (ДЗ8)** | [CI/CD для облака](reports/ci-cd-cloud.md) |
 
 ---
 
@@ -179,7 +182,7 @@ ITMO-ACS-Backend-2026-project/
 | Автоматизация | Ansible (роли, плейбуки, Jinja2) |
 | Мониторинг | Prometheus, Grafana 10.4, Loki, Promtail, node-exporter, blackbox-exporter |
 | Оркестрация | Kubernetes (k3d / K3s) |
-| CI/CD | GitHub Actions, `appleboy/ssh-action` |
+| CI/CD | GitHub Actions, `appleboy/ssh-action`, GHCR, kustomize |
 | Reverse proxy | Nginx |
 
 ---
@@ -191,6 +194,7 @@ ITMO-ACS-Backend-2026-project/
 | Ansible | [`Отчет_ЛР5_Ansible.docx`](reports/Отчет_ЛР5_Ansible.docx) |
 | Мониторинг | [`Отчет_ЛР6_Мониторинг.docx`](reports/Отчет_ЛР6_Мониторинг.docx) |
 | Kubernetes | [`Отчет_ЛР7_Kubernetes.docx`](reports/Отчет_ЛР7_Kubernetes.docx) |
+| CI/CD для облака (ДЗ8) | [`Отчет_ДЗ8_CICD_Cloud.docx`](reports/Отчет_ДЗ8_CICD_Cloud.docx) |
 
 Правила оформления — [Отчёты и шаблоны](reports/reports-and-templates.md).
 
