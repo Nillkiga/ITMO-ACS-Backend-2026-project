@@ -391,19 +391,24 @@ kubectl -n restaurant rollout status deploy/auth-user-service
 
 ## 9. Сборка отчёта: что приложить
 
-По шаблону `reports/reports-and-templates.md`:
+Отчёт собран **по официальному шаблону** (`Шаблон отчёта (бэкенд разработка).pdf`):
+титул, разделы «Задача» → «Ход работы» → «Вывод».
 
-1. Цель работы.
-2. Исходное окружение (сервер, k3d, GHCR, версии `kubectl`/`kustomize`).
-3. Архитектура пайплайна (§2 — скриншот схемы).
-4. `deploy.yml` (скриншот целиком или по джобам).
-5. Список секретов без значений (§6).
-6. Успешный прогон: все джобы зелёные.
-7. `kubectl -n restaurant get deploy -o wide` — образы с `sha-…`.
-8. `curl http://127.0.0.1:8010/health` после деплоя.
-9. `kubectl rollout history` и демонстрация отката.
-10. Страница пакетов GHCR.
-11. Ограничения (§10) и вывод.
+Файл: `reports/Отчет_ДЗ8_CICD_Cloud.docx`. В нём уже есть весь текст,
+таблицы и схемы; остаётся вставить 8 скриншотов в места с подписью
+«Рисунок N»:
+
+1. Схема пайплайна (§2).
+2. `deploy.yml` на GitHub.
+3. Все 8 зелёных проверок в Actions.
+4. Лог джобы `Deploy to cluster` (строка `Successfully imported 5 image(s)`).
+5. `kubectl -n restaurant get deploy -o wide` — образы с `sha-…`.
+6. `curl http://127.0.0.1:8010/health`.
+7. `kubectl rollout history deploy/gateway`.
+8. Страница пакетов GHCR с тегами `sha-…`.
+
+Скриншоты можно вставить вручную (Word) или положить в `reports/img/` с
+именами `01-pipeline.png` … `08-ghcr.png` и пересобрать отчёт.
 
 ---
 
