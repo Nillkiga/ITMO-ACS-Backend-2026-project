@@ -21,7 +21,7 @@
 |---|---|
 | [**Автоматизация настройки сервера**](reports/server-automation-settings.md) | Ansible: инвентарь, роли, плейбуки, идемпотентность, ошибки |
 | [**Мониторинг и логи**](reports/monitoring-and-logs.md) | Prometheus, Grafana, Loki, Promtail, exporters, алерты, Sentry |
-| [**CI/CD и автодеплой**](reports/ci-cd-autodeploy.md) | GitHub Actions, SSH-секреты, ключи, пайплайн (ДЗ6, Compose; конфиг — `archive/hw6-compose/`) |
+| [**CI/CD и автодеплой**](reports/ci-cd-autodeploy.md) | GitHub Actions, SSH-секреты, ключи, пайплайн (ДЗ6, Compose) |
 
 ### Облако и оркестрация
 
@@ -135,8 +135,7 @@ ITMO-ACS-Backend-2026-project/
 │   ├── .env.example            # шаблон переменных
 │   └── .env.ci                 # переменные для CI
 ├── reports/                    # документация и отчёты
-├── archive/                    # конфиги прошлых работ (ДЗ6, Compose-мониторинг)
-└── .github/workflows/          # CI/CD (ДЗ8)
+└── .github/workflows/          # CI/CD
 ```
 
 ---

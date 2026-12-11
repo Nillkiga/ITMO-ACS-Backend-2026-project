@@ -200,7 +200,7 @@ chore: drop placeholder secrets manifest
 | `Отчет_ЛР5_Ansible.docx` | отчёт по Ansible |
 | `Отчет_ЛР6_Мониторинг.docx` | отчёт по мониторингу |
 | `Отчет_ЛР7_Kubernetes.docx` | отчёт по Kubernetes |
-| `Отчет_ДЗ8_CICD_Cloud.docx` | отчёт по CI/CD для облака (ДЗ8); если Word держит файл — рядом лежит `..._NEW.docx` |
+| `Отчет_ДЗ8_CICD_Cloud.docx` | отчёт по CI/CD для облака (ДЗ8) |
 | `ci-cd-cloud.md` | markdown-версия отчёта по ДЗ8 |
 | `REPORT_LR7.md` | markdown-версия отчёта по Kubernetes |
 | `REPORT_TEMPLATE.md` | шаблон отчёта по Ansible |
