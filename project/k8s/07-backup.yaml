@@ -1,24 +1,5 @@
 ---
-# ============================================================================
-#  ЛР7 — 07-backup.yaml
-#  Резервное копирование PostgreSQL через Kubernetes CronJob.
-#
-#  По отчёту ДЗ7:
-#   - ежедневно в 02:00;
-#   - SQL-дамп каждой БД отдельно (pg_dump);
-#   - хранение 7 дней;
-#   - формат gzip.
-#
-#  Куда складывать: PVC `backup-data` (local-path). Внутри пода
-#  монтируется в /backup. Старые дампы удаляются через find -mtime.
-#
-#  ВАЖНО: PVC с accessMode ReadWriteOnce, поэтому CronJob и все
-#  PostgreSQL-поды не могут одновременно монтировать один том.
-#  Здесь backup — отдельный под, он монтирует ТОЛЬКО backup-data
-#  и ходит к БД по сети (pg_dump через host). Так конфликта нет.
-# ============================================================================
 
-# Том для дампов.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -31,8 +12,6 @@ spec:
     requests:
       storage: 5Gi
 ---
-# CronJob: каждый день в 02:00 (по UTC! если сервер в Москве — 05:00 МСК).
-# Чтобы было 02:00 МСК, поставь schedule: "0 23 * * *" (23:00 UTC = 02:00 MSK).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -41,14 +20,11 @@ metadata:
   labels: { app: postgres-backup }
 spec:
   schedule: "0 23 * * *"
-  # Не запускать, если предыдущий ещё идёт.
   concurrencyPolicy: Forbid
-  # Хранить историю запусков CronJob (не дампов).
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      # Если упало — не повторять бесконечно.
       backoffLimit: 1
       template:
         spec:
@@ -57,7 +33,6 @@ spec:
             - name: backup
               image: postgres:16-alpine
               imagePullPolicy: IfNotPresent
-              # Один контейнер делает дампы всех четырёх БД.
               command:
                 - /bin/sh
                 - -c
@@ -66,7 +41,6 @@ spec:
                   TS=$(date +%Y%m%d_%H%M%S)
                   echo "Backup started at $TS"
 
-                  # Функция: дамп одной БД.
                   backup_db() {
                     NAME=$1
                     HOST=$2
@@ -85,14 +59,12 @@ spec:
                   backup_db reservation reservation-db "$RESERVATION_DB_USER" "$RESERVATION_DB_PASSWORD" "$RESERVATION_DB_NAME"
                   backup_db review      review-db      "$REVIEW_DB_USER"      "$REVIEW_DB_PASSWORD"      "$REVIEW_DB_NAME"
 
-                  # Удаляем дампы старше 7 дней.
                   echo "Cleaning dumps older than 7 days..."
                   find /backup -name '*.sql.gz' -mtime +7 -delete
 
                   echo "Backup finished:"
                   ls -lh /backup
               env:
-                # Значения берутся из того же Secret, что и у сервисов.
                 - name: AUTH_DB_USER
                   valueFrom: { secretKeyRef: { name: app-secrets, key: AUTH_DB_USER } }
                 - name: AUTH_DB_PASSWORD

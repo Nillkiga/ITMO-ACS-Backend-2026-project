@@ -1,18 +1,5 @@
 ---
-# ============================================================================
-#  ЛР7 — 03-services.yaml
-#  Четыре бизнес-микросервиса: auth-user, restaurant, reservation, review.
-#
-#  Ключевые моменты:
-#   - imagePullPolicy: Never — образы уже импортированы через `k3d image import`,
-#     поэтому k8s НЕ пытается тянуть их из registry;
-#   - внутри кластера сервисы обращаются друг к другу по DNS-именам
-#     (auth-user-service, restaurant-service) на портах 8001-8004;
-#   - наружу сервисы НЕ публикуются — только через gateway;
-#   - секреты подставляются из Secret app-secrets (см. 01-secrets.yaml).
-# ============================================================================
 
-# auth-user-service (8001)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,14 +17,12 @@ spec:
       containers:
         - name: auth-user-service
           image: restaurant-booking-auth-user-service:latest
-          # Образ импортирован в кластер через k3d image import.
           imagePullPolicy: Never
           ports:
             - containerPort: 8001
           env:
             - name: PORT
               value: "8001"
-            # DB_HOST — имя Service из 02-databases.yaml.
             - name: DB_HOST
               value: auth-db
             - name: DB_PORT
@@ -53,7 +38,6 @@ spec:
             - name: JWT_ACCESS_TOKEN_LIFETIME
               value: "3600"
           readinessProbe:
-            # Node-приложение отвечает на /health.
             httpGet:
               path: /health
               port: 8001
@@ -83,7 +67,6 @@ spec:
     - port: 8001
       targetPort: 8001
 
-# restaurant-service (8002)
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -120,9 +103,6 @@ spec:
               valueFrom: { secretKeyRef: { name: app-secrets, key: RESTAURANT_DB_NAME } }
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
-            # RabbitMQ внутри кластера — DNS-имя сервиса rabbitmq.
-            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
-            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS
@@ -159,9 +139,6 @@ spec:
     - port: 8002
       targetPort: 8002
 
-# ---------------------------------------------------------------------------
-# reservation-service (8003)
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -196,15 +173,12 @@ spec:
               valueFrom: { secretKeyRef: { name: app-secrets, key: RESERVATION_DB_PASSWORD } }
             - name: DB_NAME
               valueFrom: { secretKeyRef: { name: app-secrets, key: RESERVATION_DB_NAME } }
-            # Межсервисные вызовы — по DNS-именам сервисов.
             - name: AUTH_USER_SERVICE_URL
               value: "http://auth-user-service:8001"
             - name: RESTAURANT_SERVICE_URL
               value: "http://restaurant-service:8002"
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
-            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
-            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS
@@ -241,9 +215,6 @@ spec:
     - port: 8003
       targetPort: 8003
 
-# ---------------------------------------------------------------------------
-# review-service (8004)
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -282,8 +253,6 @@ spec:
               value: "http://restaurant-service:8002"
             - name: INTERNAL_TOKEN
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_TOKEN } }
-            # ВАЖНО: RABBITMQ_USER/PASS объявлены ДО RABBITMQ_URL,
-            # иначе k8s не подставит $(VAR) и в URL уйдёт буквальная строка.
             - name: RABBITMQ_USER
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASS

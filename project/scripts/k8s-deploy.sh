@@ -1,24 +1,3 @@
-#!/usr/bin/env bash
-# ----------------------------------------------------------------------------
-# ДЗ8: деплой приложения в k3d через kustomize.
-#
-# Что делает:
-#   1. kustomize edit set image — подставляет тег sha-<commit> (или заданный)
-#      во все 5 образов prod-overlay;
-#   2. docker pull — если образа нет локально;
-#   3. k3d image import — заливает образы в узлы кластера;
-#   4. kubectl apply -k — применяет манифесты;
-#   5. rollout status — ждёт готовности;
-#   6. при провале — откат уже обновлённых Deployment'ов.
-#
-# Запуск (на сервере, из каталога project/):
-#   ./scripts/k8s-deploy.sh                      # тег = sha-<git rev-parse --short=12>
-#   ./scripts/k8s-deploy.sh sha-abc123def456     # конкретный тег
-#   TAG=latest ./scripts/k8s-deploy.sh           # через переменную
-#
-# CI (.github/workflows/deploy.yml) содержит ту же логику inline — файл нужен
-# для ручного повторения и для отчёта.
-# ----------------------------------------------------------------------------
 set -euo pipefail
 
 IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/nillkiga/restaurant-booking}"
@@ -35,15 +14,11 @@ fi
 echo "== image prefix: $IMAGE_PREFIX"
 echo "== tag:          $TAG"
 
-# SSH-сессии и CI не читают ~/.bashrc: ~/.local/bin (куда ставится k3d)
-# может отсутствовать в PATH.
 export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 
 for bin in kubectl kustomize k3d docker; do
     command -v "$bin" >/dev/null 2>&1 || { echo "$bin не найден в PATH ($PATH)" >&2; exit 1; }
 done
-
-# --- предварительные проверки: без них rollout будет ждать вечно -------------
 
 if ! kubectl -n "$NAMESPACE" get secret ghcr-pull >/dev/null 2>&1; then
     echo "В namespace $NAMESPACE нет Secret ghcr-pull." >&2
@@ -67,15 +42,11 @@ for svc in $SERVICES; do
     fi
 done
 
-# k3d не видит образы docker-демона хоста: их нужно импортировать в узлы
-# кластера, иначе поды уходят в ImagePullBackOff (kubelet внутри k3d-узла
-# не читает imagePullSecret хоста).
 echo "== 3. k3d image import"
 images=""
 for svc in $SERVICES; do
     images="$images $IMAGE_PREFIX/$svc:$TAG"
 done
-# shellcheck disable=SC2086
 k3d image import $images -c "$CLUSTER"
 
 echo "== 4. apply"

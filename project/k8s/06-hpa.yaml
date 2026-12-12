@@ -1,17 +1,5 @@
 ---
-# ============================================================================
-#  ЛР7 — 06-hpa.yaml
-#  Horizontal Pod Autoscaler — автоскейлинг по CPU.
-#
-#  Требования:
-#   - metrics-server в кластере (в k3d/k3s он есть по умолчанию);
-#   - у подов заданы resource requests (см. 03-services.yaml).
-#
-#  По отчёту ДЗ7: min 1, max 3, целевая загрузка CPU 70%.
-#  HPA масштабирует только stateless-сервисы. БД и RabbitMQ не трогаем.
-# ============================================================================
 
-# auth-user-service
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -32,7 +20,6 @@ spec:
           type: Utilization
           averageUtilization: 70
 ---
-# restaurant-service
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -53,7 +40,6 @@ spec:
           type: Utilization
           averageUtilization: 70
 ---
-# reservation-service
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -74,7 +60,6 @@ spec:
           type: Utilization
           averageUtilization: 70
 ---
-# review-service
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -95,7 +80,6 @@ spec:
           type: Utilization
           averageUtilization: 70
 ---
-# gateway
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

@@ -1,28 +1,5 @@
 ---
-# ============================================================================
-#  ЛР7 — 02-databases.yaml
-#  Четыре PostgreSQL (database per service) + RabbitMQ.
-#
-#  Решения (по отчётам ДЗ7 и ЛР7):
-#   - PVC на local-path (k3s storageclass) — данные переживают перезапуск
-#     пода. Для одного узла это аналог hostPath/Retain;
-#   - Service без кластерного IP (clusterIP: None) — только DNS-имя;
-#   - readiness/livenessProbe через pg_isready / rabbitmq-diagnostics;
-#   - ресурсы (requests/limits) — чтобы понимать потребление.
-#
-#  ВАЖНО про pg_hba.conf:
-#   PostgreSQL по умолчанию разрешает подключения только с localhost
-#   (127.0.0.1/32) и через unix-socket. Поды сервисов ходят в БД
-#   с pod-IP (например 10.42.0.7), поэтому нужен параметр
-#   POSTGRES_HOST_AUTH_METHOD или кастомный pg_hba.
-#   В официальном образе `postgres` переменная
-#   POSTGRES_HOST_AUTH_METHOD=md5 заставляет инициализацию создать
-#   pg_hba.conf с `host all all all md5` — тогда pod-IP пускаются.
-# ============================================================================
 
-# ---------------------------------------------------------------------------
-# auth-db
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -44,7 +21,6 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    # PostgreSQL нельзя обновлять «rolling» — только Recreate.
     type: Recreate
   selector:
     matchLabels: { app: auth-db }
@@ -65,8 +41,6 @@ spec:
               valueFrom: { secretKeyRef: { name: app-secrets, key: AUTH_DB_USER } }
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: app-secrets, key: AUTH_DB_PASSWORD } }
-            # Разрешаем подключения с любых IP (внутри кластера) по паролю.
-            # Без этого Postgres пускает только с 127.0.0.1.
             - name: POSTGRES_HOST_AUTH_METHOD
               value: md5
             - name: PGDATA
@@ -98,16 +72,12 @@ metadata:
   name: auth-db
   namespace: restaurant
 spec:
-  # Headless: у Postgres один под, достаточно DNS-имени auth-db.
   clusterIP: None
   selector: { app: auth-db }
   ports:
     - port: 5432
       targetPort: 5432
 
-# ---------------------------------------------------------------------------
-# restaurant-db
-# ---------------------------------------------------------------------------
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -186,9 +156,6 @@ spec:
     - port: 5432
       targetPort: 5432
 
-# ---------------------------------------------------------------------------
-# reservation-db
-# ---------------------------------------------------------------------------
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -267,9 +234,6 @@ spec:
     - port: 5432
       targetPort: 5432
 
-# ---------------------------------------------------------------------------
-# review-db
-# ---------------------------------------------------------------------------
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -348,9 +312,6 @@ spec:
     - port: 5432
       targetPort: 5432
 
-# ---------------------------------------------------------------------------
-# RabbitMQ (один экземпляр, без PVC — как в ДЗ7 отмечено: события не персистентны)
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -380,9 +341,6 @@ spec:
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
-          # rabbitmq-diagnostics ping на медленном диске (HDD) может
-          # выполняться дольше 1 секунды. Ставим таймаут 10s и большие
-          # задержки, иначе k8s будет перезапускать RabbitMQ по кругу.
           readinessProbe:
             exec:
               command: ["rabbitmq-diagnostics", "-q", "ping"]

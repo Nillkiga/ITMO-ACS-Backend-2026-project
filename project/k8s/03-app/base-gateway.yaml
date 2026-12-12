@@ -1,22 +1,4 @@
 ---
-# ============================================================================
-#  ЛР7 — 04-gateway.yaml
-#  API Gateway — единая точка входа в приложение.
-#
-#  В нашем проекте gateway — это Node.js/Express (проверяет JWT и
-#  проксирует запросы). Мы разворачиваем ИМЕННО его, а не nginx:alpine,
-#  потому что JWT-логика живёт в gateway/server.js.
-#
-#  Как попадает трафик снаружи:
-#    клиент → 82.179.250.71:8010 (k3d loadbalancer, проброшен в кластер)
-#           → Service gateway (LoadBalancer)
-#           → под gateway:8000
-#
-#  ВАЖНО: порт k3d loadbalancer 8010 → 8000 задан при создании кластера:
-#    k3d cluster create restaurant-booking --api-port 6445 \
-#      -p "127.0.0.1:8010:8000@loadbalancer" --agents 1 \
-#      --k3s-arg "--disable=traefik@server:0"
-# ============================================================================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,14 +16,12 @@ spec:
       containers:
         - name: gateway
           image: restaurant-booking-gateway:latest
-          # Образ импортирован через k3d image import.
           imagePullPolicy: Never
           ports:
             - containerPort: 8000
           env:
             - name: PORT
               value: "8000"
-            # Адреса сервисов внутри кластера.
             - name: AUTH_USER_SERVICE_URL
               value: "http://auth-user-service:8001"
             - name: RESTAURANT_SERVICE_URL
@@ -50,7 +30,6 @@ spec:
               value: "http://reservation-service:8003"
             - name: REVIEW_SERVICE_URL
               value: "http://review-service:8004"
-            # gateway/server.js читает JWT_SECRET (а не JWT_SECRET_KEY).
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: app-secrets, key: JWT_SECRET_KEY } }
           readinessProbe:
@@ -76,8 +55,6 @@ metadata:
   namespace: restaurant
   labels: { app: gateway }
 spec:
-  # LoadBalancer: k3d (klipper-lb) выдаёт внешний адрес и пробрасывает
-  # трафик с порта 8010 хоста на 8000 пода.
   type: LoadBalancer
   selector: { app: gateway }
   ports:

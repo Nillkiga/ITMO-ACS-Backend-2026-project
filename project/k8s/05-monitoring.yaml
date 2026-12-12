@@ -1,22 +1,5 @@
 ---
-# ============================================================================
-#  ЛР7 — 05-monitoring.yaml
-#  Мониторинг ЛР6, адаптированный под Kubernetes.
-#
-#  Отличия от docker-compose версии:
-#   - Promtail больше НЕ читает docker.sock (его нет в поде), а идёт
-#     DaemonSet'ом по всем узлам и читает /var/log/pods — так k8s хранит
-#     логи контейнеров;
-#   - Prometheus находит таргеты по DNS-именам сервисов;
-#   - Grafana по умолчанию доступна только внутри кластера (ClusterIP).
-#     Снаружи — через port-forward (см. README_DEPLOY.md).
-#
-#  Порядок применения: этот файл — ПОСЛЕ приложения (02-04).
-# ============================================================================
 
-# ---------------------------------------------------------------------------
-# ConfigMap: конфигурация Prometheus
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -33,13 +16,10 @@ data:
         static_configs:
           - targets: ['localhost:9090']
 
-      # node-exporter в k8s подключается как DaemonSet (см. ниже),
-      # его адрес — имя сервиса node-exporter.
       - job_name: 'node-exporter'
         static_configs:
           - targets: ['node-exporter:9100']
 
-      # Healthcheck сервисов через blackbox-exporter.
       - job_name: 'service-health'
         metrics_path: /probe
         params:
@@ -59,9 +39,6 @@ data:
           - target_label: __address__
             replacement: blackbox-exporter:9115
 ---
-# ---------------------------------------------------------------------------
-# ConfigMap: конфигурация blackbox-exporter
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -77,11 +54,6 @@ data:
           preferred_ip_protocol: ip4
           valid_status_codes: [200]
 ---
-# ---------------------------------------------------------------------------
-# ConfigMap: конфигурация Promtail для Kubernetes
-#  Читает логи подов из /var/log/pods (это стандартный путь kubelet).
-#  Убираем docker_sd_configs — заменяем на static_configs + glob.
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -107,9 +79,6 @@ data:
               job: kubernetes-pods
               __path__: /var/log/pods/*/*/*.log
         pipeline_stages:
-          # Путь вида:
-          #   /var/log/pods/restaurant_<pod>_<uid>/<container>/0.log
-          # Извлекаем pod и namespace (namespace всегда restaurant).
           - regex:
               expression: '^/var/log/pods/(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_[^/]+/(?P<container_name>[^/]+)/'
           - labels:
@@ -117,9 +86,6 @@ data:
               pod:
               container:
 ---
-# ---------------------------------------------------------------------------
-# Prometheus (Deployment + Service)
-# ---------------------------------------------------------------------------
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -166,9 +132,6 @@ spec:
     - port: 9090
       targetPort: 9090
 
-# ---------------------------------------------------------------------------
-# Blackbox Exporter
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -203,8 +166,6 @@ spec:
           configMap:
             name: blackbox-config
             items:
-              # ConfigMap хранит ключ blackbox.yml, а exporter ищет
-              # именно /etc/blackbox_exporter/config.yml — переименовываем.
               - key: blackbox.yml
                 path: config.yml
 ---
@@ -219,9 +180,6 @@ spec:
     - port: 9115
       targetPort: 9115
 
-# ---------------------------------------------------------------------------
-# Loki
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -245,8 +203,6 @@ spec:
           args: ["-config.file=/etc/loki/local-config.yaml"]
           ports:
             - containerPort: 3100
-          # Данные Loki — во временном томе. Для долгого хранения
-          # нужен PVC (как у БД).
           volumeMounts:
             - name: data
               mountPath: /loki
@@ -268,10 +224,6 @@ spec:
     - port: 3100
       targetPort: 3100
 
-# ---------------------------------------------------------------------------
-# Promtail — DaemonSet (по одному поду на каждый узел)
-#  Читает /var/log/pods с узла — так работают логи контейнеров в k8s.
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -286,7 +238,6 @@ spec:
     metadata:
       labels: { app: promtail }
     spec:
-      # Нужен доступ к /var/log/pods узла.
       containers:
         - name: promtail
           image: grafana/promtail:latest
@@ -319,11 +270,7 @@ spec:
           hostPath:
             path: /run/promtail
 ---
-# Service для Promtail не нужен (он только отправляет логи), пропускаем.
 
-# ---------------------------------------------------------------------------
-# Node Exporter — DaemonSet (метрики каждого узла)
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: DaemonSet
@@ -373,12 +320,6 @@ spec:
     - port: 9100
       targetPort: 9100
 
-# ---------------------------------------------------------------------------
-# Grafana
-#  Внутри кластера — ClusterIP. Снаружи — через:
-#    kubectl -n restaurant port-forward svc/grafana 3000:3000
-#  Логин: admin / пароль из Secret (GRAFANA_PASSWORD).
-# ---------------------------------------------------------------------------
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -406,19 +347,14 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: GRAFANA_PASSWORD
-            # Datasources создаются автоматически из ConfigMap ниже.
           volumeMounts:
             - name: provisioning
-              # Ключ ConfigMap — datasources.yml, монтируем в подкаталог
-              # datasources (иначе Grafana не найдёт провайдера).
               mountPath: /etc/grafana/provisioning/datasources
               readOnly: true
             - name: dashboard-provider
-              # Провайдер дашбордов: provider.yml -> .../provisioning/dashboards
               mountPath: /etc/grafana/provisioning/dashboards
               readOnly: true
             - name: dashboards
-              # Сами JSON-дашборды (папка, которую читает провайдер).
               mountPath: /var/lib/grafana/dashboards
               readOnly: true
           resources:
@@ -446,12 +382,6 @@ spec:
     - port: 3000
       targetPort: 3000
 ---
-# ---------------------------------------------------------------------------
-# ConfigMap: Grafana provisioning (datasources)
-#  ВАЖНО: ключ ConfigMap не может содержать '/'.
-#  Поэтому ключ = datasources.yml, а монтируется он в подкаталог
-#  /etc/grafana/provisioning/datasources (см. mountPath выше).
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -475,12 +405,6 @@ data:
         url: http://loki:3100
         editable: true
 ---
-# ---------------------------------------------------------------------------
-# ConfigMap: дашборд Grafana (ЛР6)
-#  Классический формат (schemaVersion 39) — совместим с Grafana 10.4.
-#  Монтируется в /var/lib/grafana/dashboards, откуда его забирает
-#  провайдер дашбордов (см. ниже).
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -1049,10 +973,6 @@ data:
       "weekStart": ""
     }
 ---
-# ---------------------------------------------------------------------------
-# ConfigMap: провайдер дашбордов
-#  Grafana читает JSON из /var/lib/grafana/dashboards.
-# ---------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
