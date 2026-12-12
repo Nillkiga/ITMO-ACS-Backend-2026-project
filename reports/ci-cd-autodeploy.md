@@ -1,7 +1,7 @@
 # CI/CD и автодеплой
 
-> **Документ про ДЗ6** — деплой через SSH в Docker Compose. Пайплайн был
-> переработан в ДЗ8 (GHCR + kustomize + Kubernetes): см.
+> **Документ про ДЗ6** — деплой через SSH в Docker Compose. Пайплайн для
+> Kubernetes (GHCR + kustomize) описан отдельно: см.
 > [CI/CD для облака](ci-cd-cloud.md). Секция «Секреты репозитория» ниже
 > по-прежнему актуальна.
 
@@ -251,8 +251,8 @@ cd /opt/myproject/project
 
 ## 6. Ограничения текущего пайплайна (ДЗ6)
 
-> Этот документ описывает **ДЗ6** — деплой через Docker Compose. Для ДЗ8
-> (registry + kustomize + Kubernetes) см. [CI/CD для облака](ci-cd-cloud.md).
+> Этот документ описывает **ДЗ6** — деплой через Docker Compose. Для
+> registry + kustomize + Kubernetes см. [CI/CD для облака](ci-cd-cloud.md).
 
 | Ограничение | Что можно сделать |
 |---|---|

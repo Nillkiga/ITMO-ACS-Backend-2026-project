@@ -156,7 +156,7 @@ k3d cluster delete restaurant-booking
 | `03-app/` | kustomize-база: копии `03`/`04` (`base-*`) + образы из GHCR, `IfNotPresent`, `imagePullSecret` |
 | `overlays/prod/` | overlay для CI: подставляет тег `sha-<commit>` |
 | `overlays/local/` | overlay для ручного режима: локальные образы, `Never` |
-## ДЗ8: деплой из CI (кратко)
+## Деплой из CI (кратко)
 
 Полный гайд — [reports/ci-cd-cloud.md](../../reports/ci-cd-cloud.md).
 

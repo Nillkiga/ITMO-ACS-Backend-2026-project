@@ -3,7 +3,7 @@ kind: Kustomization
 
 # Overlay для прод-окружения (сервер 82.179.250.71, k3d-кластер restaurant-booking).
 #
-# CI (ДЗ8) на каждом пуше в main:
+# CI на каждом пуше в main:
 #   1. собирает 5 образов и пушит в GHCR с тегом sha-<commit>;
 #   2. подставляет этот тег здесь через `kustomize edit set image`;
 #   3. применяет результат: `kubectl apply -k k8s/overlays/prod`.

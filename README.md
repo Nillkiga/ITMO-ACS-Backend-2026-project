@@ -29,7 +29,7 @@
 |---|---|
 | [**Технический дизайн облака**](reports/cloud-technical-design.md) | архитектура в облаке, ресурсы, сеть, отказоустойчивость, RPO/RTO, стоимость |
 | [**Развёртывание в Kubernetes**](reports/kubernetes-deployment.md) | k3d, манифесты, PVC, HPA, бэкапы, все команды и ошибки |
-| [**CI/CD для облака**](reports/ci-cd-cloud.md) | ДЗ8: GHCR, kustomize, rollout, автодеплой в кластер, откат |
+| [**CI/CD для облака**](reports/ci-cd-cloud.md) | GHCR, kustomize, rollout, автодеплой в кластер, откат |
 
 ### Оформление
 
@@ -136,7 +136,7 @@ ITMO-ACS-Backend-2026-project/
 │   └── .env.ci                 # переменные для CI
 ├── reports/                    # документация и отчёты
 ├── archive/                    # переписанные версии (ДЗ6, Compose-деплой)
-└── .github/workflows/          # CI/CD (ДЗ8)
+└── .github/workflows/          # CI/CD
 ```
 
 ---
@@ -156,7 +156,7 @@ ITMO-ACS-Backend-2026-project/
 | **RPO / RTO** | [Дизайн §6](reports/cloud-technical-design.md#rpo-и-rto) |
 | **HPA** | [Дизайн §7](reports/cloud-technical-design.md#7-масштабирование) |
 | **PVC и local-path** | [Kubernetes §13.1](reports/kubernetes-deployment.md#131-почему-pvc-удалять-вместе-с-pv) |
-| **Registry, kustomize, rollout, откат (ДЗ8)** | [CI/CD для облака](reports/ci-cd-cloud.md) |
+| **Registry, kustomize, rollout, откат** | [CI/CD для облака](reports/ci-cd-cloud.md) |
 
 ---
 
@@ -195,7 +195,7 @@ ITMO-ACS-Backend-2026-project/
 | Ansible | [`Отчет_ЛР5_Ansible.docx`](reports/Отчет_ЛР5_Ansible.docx) |
 | Мониторинг | [`Отчет_ЛР6_Мониторинг.docx`](reports/Отчет_ЛР6_Мониторинг.docx) |
 | Kubernetes | [`Отчет_ЛР7_Kubernetes.docx`](reports/Отчет_ЛР7_Kubernetes.docx) |
-| CI/CD для облака (ДЗ8) | [`Отчет_ДЗ8_CICD_Cloud.docx`](reports/Отчет_ДЗ8_CICD_Cloud.docx) |
+| CI/CD для облака | [`Отчет_ДЗ8_CICD_Cloud.docx`](reports/Отчет_ДЗ8_CICD_Cloud.docx) |
 
 Правила оформления — [Отчёты и шаблоны](reports/reports-and-templates.md).
 

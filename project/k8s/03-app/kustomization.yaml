@@ -1,4 +1,4 @@
-﻿apiVersion: kustomize.config.k8s.io/v1beta1
+apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 # Базовый слой приложения (gateway + 4 микросервиса).
@@ -7,7 +7,7 @@ kind: Kustomization
 # лежат их копии с префиксом base-: так видно, что это входные данные
 # overlay-ов, а не отдельная версия приложения.
 #
-# Здесь только то, что нужно для CI/CD (ДЗ8):
+# Здесь только то, что нужно для деплоя из registry:
 #   - образы живут в GHCR и тянутся из registry, а не из локального docker;
 #   - imagePullPolicy переключается с Never на IfNotPresent;
 #   - imagePullSecret ghcr-pull уже есть в namespace (создаётся один раз
