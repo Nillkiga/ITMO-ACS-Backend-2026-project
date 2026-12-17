@@ -12,7 +12,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: __DB_NAME__
-  namespace: restaurant
+  namespace: restaurant-data
   labels: { app: __DB_NAME__ }
 spec:
   clusterIP: None
@@ -27,7 +27,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: __DB_NAME__-ro
-  namespace: restaurant
+  namespace: restaurant-data
   labels: { app: __DB_NAME__, role: read }
 spec:
   selector: { app: __DB_NAME__ }
@@ -40,7 +40,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: __DB_NAME__
-  namespace: restaurant
+  namespace: restaurant-data
   labels: { app: __DB_NAME__ }
 spec:
   serviceName: __DB_NAME__
