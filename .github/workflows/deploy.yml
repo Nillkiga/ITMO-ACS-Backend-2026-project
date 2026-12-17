@@ -129,6 +129,7 @@ jobs:
             set -euo pipefail
 
             DEPLOYS="gateway auth-user-service restaurant-service reservation-service review-service"
+            STATEFULSETS="auth-db restaurant-db reservation-db review-db rabbitmq"
 
             echo "== 1. Обновляем код на сервере =="
             cd /opt/myproject
@@ -190,8 +191,14 @@ jobs:
               exit 1
             fi
 
+            echo "== 5b. Ждём rollout StatefulSet (БД и RabbitMQ) =="
+            for s in $STATEFULSETS; do
+              kubectl -n "$NAMESPACE" rollout status "statefulset/$s" --timeout=180s
+            done
+
             echo "== 6. Итог =="
             kubectl -n "$NAMESPACE" get deploy -o wide
+            kubectl -n "$NAMESPACE" get statefulset
             kubectl -n "$NAMESPACE" get pods
 
   # --------------------------------------------------------------------------

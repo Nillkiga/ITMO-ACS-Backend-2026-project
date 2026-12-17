@@ -24,7 +24,7 @@ spec:
             - name: PORT
               value: "8001"
             - name: DB_HOST
-              value: auth-db
+              value: auth-db.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -92,7 +92,7 @@ spec:
             - name: PORT
               value: "8002"
             - name: DB_HOST
-              value: restaurant-db
+              value: restaurant-db.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -108,7 +108,7 @@ spec:
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
             - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq.restaurant-data.svc.cluster.local:5672"
           readinessProbe:
             httpGet:
               path: /health
@@ -164,7 +164,7 @@ spec:
             - name: PORT
               value: "8003"
             - name: DB_HOST
-              value: reservation-db
+              value: reservation-db.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -184,7 +184,7 @@ spec:
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
             - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq.restaurant-data.svc.cluster.local:5672"
           readinessProbe:
             httpGet:
               path: /health
@@ -240,7 +240,7 @@ spec:
             - name: PORT
               value: "8004"
             - name: DB_HOST
-              value: review-db
+              value: review-db.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -258,7 +258,7 @@ spec:
             - name: RABBITMQ_PASS
               valueFrom: { secretKeyRef: { name: app-secrets, key: RABBITMQ_PASS } }
             - name: RABBITMQ_URL
-              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq:5672"
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASS)@rabbitmq.restaurant-data.svc.cluster.local:5672"
           readinessProbe:
             httpGet:
               path: /health

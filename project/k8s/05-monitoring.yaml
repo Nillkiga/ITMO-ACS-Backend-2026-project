@@ -4,7 +4,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: prometheus-config
-  namespace: restaurant
+  namespace: monitoring
 data:
   prometheus.yml: |
     global:
@@ -18,7 +18,7 @@ data:
 
       - job_name: 'node-exporter'
         static_configs:
-          - targets: ['node-exporter:9100']
+          - targets: ['node-exporter.monitoring.svc.cluster.local:9100']
 
       - job_name: 'service-health'
         metrics_path: /probe
@@ -26,24 +26,24 @@ data:
           module: [http_health]
         static_configs:
           - targets:
-              - 'http://gateway:8000/health'
-              - 'http://auth-user-service:8001/health'
-              - 'http://restaurant-service:8002/health'
-              - 'http://reservation-service:8003/health'
-              - 'http://review-service:8004/health'
+              - 'http://gateway.restaurant.svc.cluster.local:8000/health'
+              - 'http://auth-user-service.restaurant.svc.cluster.local:8001/health'
+              - 'http://restaurant-service.restaurant.svc.cluster.local:8002/health'
+              - 'http://reservation-service.restaurant.svc.cluster.local:8003/health'
+              - 'http://review-service.restaurant.svc.cluster.local:8004/health'
         relabel_configs:
           - source_labels: [__address__]
             target_label: __param_target
           - source_labels: [__param_target]
             target_label: instance
           - target_label: __address__
-            replacement: blackbox-exporter:9115
+            replacement: blackbox-exporter.monitoring.svc.cluster.local:9115
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: blackbox-config
-  namespace: restaurant
+  namespace: monitoring
 data:
   blackbox.yml: |
     modules:
@@ -58,7 +58,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: promtail-config
-  namespace: restaurant
+  namespace: monitoring
 data:
   promtail.yaml: |
     server:
@@ -69,7 +69,7 @@ data:
       filename: /run/promtail/positions.yaml
 
     clients:
-      - url: http://loki:3100/loki/api/v1/push
+      - url: http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push
 
     scrape_configs:
       - job_name: kubernetes-pods
@@ -80,7 +80,8 @@ data:
               __path__: /var/log/pods/*/*/*.log
         pipeline_stages:
           - regex:
-              expression: '^/var/log/pods/(?P<namespace>[^_]+)_(?P<pod_name>[^_]+)_[^/]+/(?P<container_name>[^/]+)/'
+              expression: '^/var/log/pods/(?P<namespace>[^_]+)_(?P<pod>[^_]+)_[^/]+/(?P<container>[^/]+)/'
+              source: filename
           - labels:
               namespace:
               pod:
@@ -90,7 +91,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: prometheus
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: prometheus }
 spec:
   replicas: 1
@@ -125,7 +126,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: prometheus
-  namespace: restaurant
+  namespace: monitoring
 spec:
   selector: { app: prometheus }
   ports:
@@ -137,7 +138,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: blackbox-exporter
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: blackbox-exporter }
 spec:
   replicas: 1
@@ -173,7 +174,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: blackbox-exporter
-  namespace: restaurant
+  namespace: monitoring
 spec:
   selector: { app: blackbox-exporter }
   ports:
@@ -185,7 +186,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: loki
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: loki }
 spec:
   replicas: 1
@@ -217,7 +218,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: loki
-  namespace: restaurant
+  namespace: monitoring
 spec:
   selector: { app: loki }
   ports:
@@ -229,7 +230,7 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: promtail
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: promtail }
 spec:
   selector:
@@ -276,7 +277,7 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: node-exporter
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: node-exporter }
 spec:
   selector:
@@ -313,7 +314,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: node-exporter
-  namespace: restaurant
+  namespace: monitoring
 spec:
   selector: { app: node-exporter }
   ports:
@@ -325,7 +326,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: grafana
-  namespace: restaurant
+  namespace: monitoring
   labels: { app: grafana }
 spec:
   replicas: 1
@@ -345,7 +346,7 @@ spec:
             - name: GF_SECURITY_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: app-secrets
+                  name: grafana-admin
                   key: GRAFANA_PASSWORD
           volumeMounts:
             - name: provisioning
@@ -375,7 +376,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: grafana
-  namespace: restaurant
+  namespace: monitoring
 spec:
   selector: { app: grafana }
   ports:
@@ -386,7 +387,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: grafana-provisioning
-  namespace: restaurant
+  namespace: monitoring
 data:
   datasources.yml: |
     apiVersion: 1
@@ -395,21 +396,21 @@ data:
         uid: prometheus
         type: prometheus
         access: proxy
-        url: http://prometheus:9090
+        url: http://prometheus.monitoring.svc.cluster.local:9090
         isDefault: true
         editable: true
       - name: Loki
         uid: loki
         type: loki
         access: proxy
-        url: http://loki:3100
+        url: http://loki.monitoring.svc.cluster.local:3100
         editable: true
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: grafana-dashboards
-  namespace: restaurant
+  namespace: monitoring
 data:
   restaurant-monitoring.json: |
     {
@@ -977,7 +978,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: grafana-dashboards-provider
-  namespace: restaurant
+  namespace: monitoring
 data:
   provider.yml: |
     apiVersion: 1
