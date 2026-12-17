@@ -24,7 +24,7 @@ spec:
             - name: PORT
               value: "8001"
             - name: DB_HOST
-              value: auth-db.restaurant-data.svc.cluster.local
+              value: auth-db-primary.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -92,7 +92,7 @@ spec:
             - name: PORT
               value: "8002"
             - name: DB_HOST
-              value: restaurant-db.restaurant-data.svc.cluster.local
+              value: restaurant-db-primary.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -164,7 +164,7 @@ spec:
             - name: PORT
               value: "8003"
             - name: DB_HOST
-              value: reservation-db.restaurant-data.svc.cluster.local
+              value: reservation-db-primary.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER
@@ -240,7 +240,7 @@ spec:
             - name: PORT
               value: "8004"
             - name: DB_HOST
-              value: review-db.restaurant-data.svc.cluster.local
+              value: review-db-primary.restaurant-data.svc.cluster.local
             - name: DB_PORT
               value: "5432"
             - name: DB_USER

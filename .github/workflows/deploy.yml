@@ -130,6 +130,7 @@ jobs:
 
             DEPLOYS="gateway auth-user-service restaurant-service reservation-service review-service"
             STATEFULSETS="auth-db restaurant-db reservation-db review-db rabbitmq"
+            DATA_NS="restaurant-data"
 
             echo "== 1. Обновляем код на сервере =="
             cd /opt/myproject
@@ -171,6 +172,11 @@ jobs:
             echo "== 4. Применяем манифесты =="
             kubectl apply -k k8s/overlays/prod
 
+            echo "== 4b. Применяем топологию БД с репликацией (primary -0 + standby -1) =="
+            for db in auth-db restaurant-db reservation-db review-db; do
+              bash scripts/render-db-topology.sh "$db" | kubectl apply -f -
+            done
+
             echo "== 5. Ждём rollout =="
             ROLLED=""
             ROLLOUT_OK=1
@@ -191,15 +197,16 @@ jobs:
               exit 1
             fi
 
-            echo "== 5b. Ждём rollout StatefulSet (БД и RabbitMQ) =="
+            echo "== 5b. Ждём rollout StatefulSet (БД и RabbitMQ, namespace restaurant-data) =="
             for s in $STATEFULSETS; do
-              kubectl -n "$NAMESPACE" rollout status "statefulset/$s" --timeout=180s
+              kubectl -n "$DATA_NS" rollout status "statefulset/$s" --timeout=300s
             done
 
             echo "== 6. Итог =="
             kubectl -n "$NAMESPACE" get deploy -o wide
-            kubectl -n "$NAMESPACE" get statefulset
+            kubectl -n "$DATA_NS" get statefulset
             kubectl -n "$NAMESPACE" get pods
+            kubectl -n "$DATA_NS" get pods -l 'app in (auth-db,restaurant-db,reservation-db,review-db)' -o wide
 
   # --------------------------------------------------------------------------
   # 4. Проверка после деплоя
@@ -251,4 +258,13 @@ jobs:
                 sleep 5
               done
               [ "$ok" -eq 1 ] || { echo "::error::$svc не отвечает на /health"; exit 1; }
+            done
+
+            echo "== 4. Репликация БД: у каждого primary есть streaming standby =="
+            for db in auth-db restaurant-db reservation-db review-db; do
+              replicas=$(kubectl -n restaurant-data exec "${db}-0" -- \
+                sh -c 'psql -U "$POSTGRES_USER" -d postgres -tAc "SELECT count(*) FROM pg_stat_replication WHERE state = '\''streaming'\''"' \
+                | tr -d '[:space:]')
+              echo "$db: streaming=$replicas"
+              [ "$replicas" = "1" ] || { echo "::error::$db: нет streaming-реплики"; exit 1; }
             done
