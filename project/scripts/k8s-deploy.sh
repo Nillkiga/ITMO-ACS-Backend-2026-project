@@ -4,7 +4,10 @@ IMAGE_PREFIX="${IMAGE_PREFIX:-ghcr.io/nillkiga/restaurant-booking}"
 NAMESPACE="${NAMESPACE:-restaurant}"
 CLUSTER="${K3D_CLUSTER:-restaurant-booking}"
 OVERLAY="k8s/overlays/prod"
-SERVICES="gateway auth-user-service restaurant-service reservation-service review-service"
+# Приложения (Deployment) и данные (StatefulSet) обновляются по-разному:
+# у StatefulSet rollout идёт по одному поду (podManagementPolicy: OrderedReady).
+DEPLOYMENTS="gateway auth-user-service restaurant-service reservation-service review-service"
+STATEFULSETS="auth-db restaurant-db reservation-db review-db rabbitmq"
 
 TAG="${1:-${TAG:-}}"
 if [ -z "$TAG" ]; then
@@ -29,12 +32,12 @@ if ! kubectl -n "$NAMESPACE" get secret ghcr-pull >/dev/null 2>&1; then
 fi
 
 echo "== 1. set image"
-(cd "$OVERLAY" && for svc in $SERVICES; do
+(cd "$OVERLAY" && for svc in $DEPLOYMENTS; do
     kustomize edit set image "$IMAGE_PREFIX/$svc=$IMAGE_PREFIX/$svc:$TAG"
 done)
 
 echo "== 2. docker pull (только недостающие)"
-for svc in $SERVICES; do
+for svc in $DEPLOYMENTS; do
     if docker image inspect "$IMAGE_PREFIX/$svc:$TAG" >/dev/null 2>&1; then
         echo "   $svc — уже есть"
     else
@@ -44,20 +47,20 @@ done
 
 echo "== 3. k3d image import"
 images=""
-for svc in $SERVICES; do
+for svc in $DEPLOYMENTS; do
     images="$images $IMAGE_PREFIX/$svc:$TAG"
 done
 k3d image import $images -c "$CLUSTER"
 
-echo "== 4. apply"
+echo "== 4. apply (приложения + базы + RabbitMQ)"
 kubectl apply -k "$OVERLAY"
 
-echo "== 5. rollout"
-ROLLED=""
+echo "== 5a. rollout Deployment приложений"
+ROLLED_DEPLOY=""
 ROLLOUT_OK=1
-for svc in $SERVICES; do
+for svc in $DEPLOYMENTS; do
     if kubectl -n "$NAMESPACE" rollout status "deploy/$svc" --timeout=180s; then
-        ROLLED="$ROLLED $svc"
+        ROLLED_DEPLOY="$ROLLED_DEPLOY $svc"
     else
         ROLLOUT_OK=0
         break
@@ -65,14 +68,20 @@ for svc in $SERVICES; do
 done
 
 if [ "$ROLLOUT_OK" -ne 1 ]; then
-    echo "rollout failed, откатываем:$ROLLED" >&2
-    for svc in $ROLLED; do
+    echo "rollout Deployment failed, откатываем:$ROLLED_DEPLOY" >&2
+    for svc in $ROLLED_DEPLOY; do
         kubectl -n "$NAMESPACE" rollout undo "deploy/$svc" || true
     done
     kubectl -n "$NAMESPACE" get pods -o wide
     exit 1
 fi
 
+echo "== 5b. rollout StatefulSet (базы и RabbitMQ)"
+for svc in $STATEFULSETS; do
+    kubectl -n "$NAMESPACE" rollout status "statefulset/$svc" --timeout=180s
+done
+
 echo "== 6. итог"
 kubectl -n "$NAMESPACE" get deploy -o wide
-kubectl -n "$NAMESPACE" get pods
+kubectl -n "$NAMESPACE" get statefulset
+kubectl -n "$NAMESPACE" get pods -o wide
