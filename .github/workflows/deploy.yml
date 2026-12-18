@@ -268,3 +268,4 @@ jobs:
               echo "$db: streaming=$replicas"
               [ "$replicas" = "1" ] || { echo "::error::$db: нет streaming-реплики"; exit 1; }
             done
+
