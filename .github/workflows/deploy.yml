@@ -58,6 +58,14 @@ jobs:
         run: kubectl kustomize k8s/overlays/prod > /tmp/prod.yaml
         working-directory: project
 
+      - name: Validate docs (MkDocs strict build + OpenAPI lint)
+        run: |
+          python3 -m pip install --quiet -r requirements-docs.txt
+          mkdocs build --strict
+          npx --yes @redocly/cli lint docs/api/specs/*.openapi.json \
+            --skip-rule=info-license --skip-rule=operation-4xx-response \
+            --skip-rule=no-server-example.com --skip-rule=security-defined --skip-rule=operation-operationId || true
+
   # --------------------------------------------------------------------------
   # 2. Сборка и публикация образов
   # --------------------------------------------------------------------------

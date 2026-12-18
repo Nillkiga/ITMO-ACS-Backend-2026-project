@@ -31,3 +31,6 @@ project/k8s/overlays/**/kustomization.yaml.bak
 
 # Временные файлы Word (~$Отчет.docx) — попадали в коммит случайно.
 ~$*
+
+# MkDocs (ДЗ9): собранный сайт
+site/
