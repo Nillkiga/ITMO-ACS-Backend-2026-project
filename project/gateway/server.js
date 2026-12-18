@@ -13,9 +13,14 @@ app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', service: 'gateway', timestamp: new Date().toISOString() });
 });
 
+// Swagger UI (/docs) и его статика доступны без JWT
+function isDocsRequest(path) {
+  return /\/(docs|swagger)(\/|$)/.test(path);
+}
+
 // Защищённые маршруты
 app.use((req, res, next) => {
-  const isProtected = config.protectedRoutes.some(route => {
+  const isProtected = !isDocsRequest(req.path) && config.protectedRoutes.some(route => {
     if (route.endsWith('/*')) {
       return req.path.startsWith(route.slice(0, -2));
     }
@@ -42,6 +47,15 @@ app.use((req, res, next) => {
 // Прокси для каждого маршрута
 Object.entries(config.routes).forEach(([route, target]) => {
   app.use(route, httpProxy(target, {
+    // Express срезает mount-префикс (req.url = '/login'), а сервисы ждут полный
+    // путь '/api/auth/login'. Для API пробрасываем originalUrl, а для Swagger UI
+    // (/docs/...) оставляем срезанный путь — статика swagger-ui-express живёт в /docs.
+    proxyReqPathResolver: (req) => {
+      if (req.url.startsWith('/docs') || req.url.startsWith('/swagger')) {
+        return req.url;
+      }
+      return req.originalUrl;
+    },
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
       if (srcReq.user) {
         proxyReqOpts.headers['X-User-Id'] = srcReq.user.id;
