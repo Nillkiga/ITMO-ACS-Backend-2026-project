@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - base-services.yaml
   - base-gateway.yaml
+  - hpa.yaml
 
 images:
   - name: restaurant-booking-gateway

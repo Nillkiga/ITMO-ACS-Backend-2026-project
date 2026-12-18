@@ -2,13 +2,13 @@
 # Переключение режима нагрузки ЛР8 (только namespace restaurant нашего кластера).
 #   fixed    — выключить HPA и выставить 1 реплику (базовый прогон «до»):
 #              kubectl -n restaurant delete hpa --all; scale deploy <d> --replicas=1
-#   hpa      — применить репозиторные манифесты HPA (project/k8s/06-hpa.yaml с behavior)
+#   hpa      — применить репозиторные манифесты HPA (project/k8s/03-app/hpa.yaml с behavior)
 #   status   — показать hpa / deploy(ready, requests, limits) / pods / top
 #   limits <svc> <cpu-req> <cpu-lim> <mem-req> <mem-lim>
 #              точечно поменять requests/limits у Deployment (без репо, временно)
 #   clamp    — зажать все 5 сервисов по рецепту методички:
 #              requests 50m/128Mi, limits 150m/256Mi (искусственная деградация)
-#   normal   — вернуть лимиты из репо: 06-hpa.yaml + base-*.yaml (kubectl apply)
+#   normal   — вернуть лимиты из репо: 03-app/hpa.yaml + base-*.yaml (kubectl apply)
 #
 # Использование (из корня репо):
 #   bash project/load-tests/scripts/lr8-mode.sh fixed
@@ -56,8 +56,8 @@ case "$MODE" in
     kubectl -n "$NS" get deploy -o custom-columns=NAME:.metadata.name,READY:.status.readyReplicas,REQ:.spec.template.spec.containers[0].resources.requests,PLIM:.spec.template.spec.containers[0].resources.limits
     ;;
   hpa)
-    kubectl apply -f project/k8s/06-hpa.yaml
-    echo "hpa: применены HPA из репо 06-hpa.yaml"
+    kubectl apply -f project/k8s/03-app/hpa.yaml
+    echo "hpa: применены HPA из репо 03-app/hpa.yaml"
     kubectl -n "$NS" get hpa
     ;;
   status)

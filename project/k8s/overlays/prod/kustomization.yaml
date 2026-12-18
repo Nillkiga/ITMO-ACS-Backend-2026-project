@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - ../../03-app
-  - ../../06-hpa.yaml
 
 images:
   - name: ghcr.io/nillkiga/restaurant-booking/gateway

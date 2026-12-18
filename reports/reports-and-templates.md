@@ -205,6 +205,8 @@ chore: drop placeholder secrets manifest
 | `dz9-documentation.md` | markdown-отчёт по ДЗ9 |
 | `Отчет_ДЗ10_Нагрузочное_тестирование.docx` | отчёт по ДЗ10 (сценарии нагрузочного тестирования, k6) |
 | `dz10-load-testing.md` | markdown-отчёт по ДЗ10 |
+| `Отчет_ЛР8_Нагрузочное_тестирование.docx` | отчёт по ЛР8 (нагрузочное тестирование, HPA, лимиты) |
+| `lr8-load-testing.md` | markdown-отчёт по ЛР8 |
 | `ci-cd-cloud.md` | markdown-версия отчёта по CI/CD для облака |
 | `REPORT_LR7.md` | markdown-версия отчёта по Kubernetes |
 | `REPORT_TEMPLATE.md` | шаблон отчёта по Ansible |
@@ -229,3 +231,4 @@ chore: drop placeholder secrets manifest
 - [Мониторинг и логи](monitoring-and-logs.md)
 - [Развёртывание в Kubernetes](kubernetes-deployment.md)
 - [Нагрузочное тестирование: отчёт ДЗ10](dz10-load-testing.md) (сценарии — `project/load-tests/README.md`)
+- [Нагрузочное тестирование и автоскейлинг: отчёт ЛР8](lr8-load-testing.md)

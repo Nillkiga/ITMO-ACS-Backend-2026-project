@@ -107,7 +107,7 @@ GET /api/restaurants?city=…&district=…&cuisineType=…&priceCategory=…&sor
 |---|---|
 | `lr8-mode.sh clamp` | удалить HPA, 1 реплика каждому Deployment, `requests 50m/128Mi`, `limits 150m/256Mi` (искусственная деградация для базового прогона «до») |
 | `lr8-mode.sh fixed` | удалить HPA, 1 реплика (лимиты не трогает) |
-| `lr8-mode.sh hpa` | применить `project/k8s/06-hpa.yaml` (с `behavior`) |
+| `lr8-mode.sh hpa` | применить `project/k8s/03-app/hpa.yaml` (с `behavior`) |
 | `lr8-mode.sh status` | hpa / deploy / pods / top |
 | `lr8-mode.sh limits <svc> <creq> <clim> <mreq> <mlim>` | точечно поменять лимиты Deployment |
 
@@ -126,7 +126,7 @@ GET /api/restaurants?city=…&district=…&cuisineType=…&priceCategory=…&sor
    при наполненной БД; сравнить p95/p99 до и после добавления индексов
    (если деградация видна — индексировать `city`, `district`, `cuisineType`).
 
-HPA (`project/k8s/06-hpa.yaml`, применён и на сервере): 5 HPA по CPU 70%,
+HPA (`project/k8s/03-app/hpa.yaml`, применён и на сервере): 5 HPA по CPU 70%,
 min 1, max 3, `behavior`: scaleUp — stabilization 0, +100%/30 с или +2 pod/30 с;
 scaleDown — stabilization 180 с, −50%/60 с.
 
